@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="The Latent Space — An independent AI learning and experimentation space. Explore LLMs, AI agents, embeddings and AI security through hands-on experiments." />
+    <meta name="theme-color" content="#080D18" />
+
+    <script>
+      (function () {
+        var stored = localStorage.getItem("latent-theme");
+        var prefersLight = window.matchMedia("(prefers-color-scheme: light)")
+          .matches;
+        document.documentElement.dataset.theme =
+          stored || (prefersLight ? "light" : "dark");
+      })();
+    </script>
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://thelatentspace.dev" />
+    <meta property="og:title" content="The Latent Space — Exploring Intelligence. One Experiment at a Time." />
+    <meta property="og:description" content="An independent AI learning and experimentation space. Understand LLMs, AI agents and AI security through hands-on experiments." />
+    <meta property="og:image" content="https://thelatentspace.dev/og-image.svg" />
+    <meta property="og:site_name" content="The Latent Space" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://thelatentspace.dev" />
+    <meta property="twitter:title" content="The Latent Space" />
+    <meta property="twitter:description" content="An independent AI learning and experimentation space." />
+
+    <link rel="canonical" href="https://thelatentspace.dev" />
+
+    <title>The Latent Space — Exploring Intelligence. One Experiment at a Time.</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
