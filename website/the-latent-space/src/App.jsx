@@ -43,6 +43,14 @@ const router = createBrowserRouter([
         element: <Build />,
       },
       {
+        path: "/products",
+        lazy: async () => ({ Component: (await import("./pages/Products")).default }),
+      },
+      {
+        path: "/products/rag-trust-inspector",
+        lazy: async () => ({ Component: (await import("./pages/RagTrustInspector")).default }),
+      },
+      {
         path: "/security",
         element: <Security />,
       },

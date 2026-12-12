@@ -10,10 +10,12 @@ A premium, independent AI research and experimentation platform built as a stati
 * JavaScript (ES modules)
 * CSS3 (CSS variables, Grid, Flexbox)
 * React Router
+* Transformers.js / ONNX Runtime Web for private, browser-based model inference
+* PDF.js for local PDF text extraction
 * Intersection Observer for scroll reveals
 * SVG illustrations (no external images)
 
-Deployable for free on **Cloudflare Pages** via **GitHub**. No backend, no paid APIs, no database.
+Deployable on **Vercel** via **GitHub**. No backend, paid APIs or database required for the current static site.
 
 ## Project Structure
 
@@ -34,6 +36,8 @@ the-latent-space/
 ├── README.md
 └── .gitignore
 ```
+
+Product specs and evaluation fixtures live in the repository-level `products/` directory.
 
 ## Getting Started
 
@@ -63,21 +67,22 @@ Output is generated in `dist/`. Preview it locally with:
 npm run preview
 ```
 
-## Deployment — Cloudflare Pages
+## Deployment — Vercel
 
 1. Push this repository to GitHub.
-2. Log in to Cloudflare Pages and create a new project, connecting the GitHub repository.
-3. Configure the build settings:
-   * **Build command:** `npm run build`
-   * **Output directory:** `dist`
-   * **Root directory:** `/` (or the repo root)
-4. Save and deploy. Cloudflare Pages will rebuild on every push.
+2. Import the repository in Vercel.
+3. Set the project root to `website/the-latent-space`, the build command to `npm run build`, and the output directory to `dist`.
+4. Deploy. Vercel will rebuild on each push.
 
 No environment variables or paid services are required.
 
 ## Updating Social Links
 
 Edit `src/data/social.js`. Update the `github` and `linkedin` URLs under `SOCIAL`. These are used across the Navbar, Footer and About section.
+
+## Products
+
+The product catalogue is at `/products`. The first product, **RAG Trust Inspector**, runs the open Apache-2.0 `Horizon-Labs/prompt-injection-guard-small` model in the browser. Documents are not uploaded to an application server. Model weights are downloaded from Hugging Face on first use; there is no hosted inference key or per-request fee. See [`products/rag-trust-inspector/README.md`](../../products/rag-trust-inspector/README.md) for product details, limits, and evaluation smoke cases.
 
 ## Adding New Articles
 
@@ -90,6 +95,14 @@ Edit `src/data/social.js`. Update the `github` and `linkedin` URLs under `SOCIAL
 1. Open `src/data/experiments.js`.
 2. Add a new entry to the `EXPERIMENTS` array with `id`, `title`, `category`, `description`, `difficulty`, `readTime`, `colabUrl`, `githubUrl`, `route` and `tags`.
 3. Reference `route` from your experiment detail page or Colab notebook.
+
+## Publishing a Weekly Build
+
+Add the finished product to `src/data/buildLog.js`. Include a short summary, the learner level, stack, outcome, and links to the runnable build and source repository. The Build page renders each entry in the shipped archive. Keep future ideas in `src/data/projects.js` until their code or notebook is ready to share.
+
+## Learning paths
+
+Edit `src/data/learningPaths.js` to adjust the beginner, intermediate and advanced entry points shown on the homepage. Use routes that already exist in `src/App.jsx`.
 
 ## Connecting Google Colab Notebooks
 

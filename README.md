@@ -22,6 +22,7 @@ Our work spans:
 | research/generative-ai/ | Generative AI research |
 | experiments/ | Technical experiments and evaluations |
 | projects/ | Practical implementations and open-source projects |
+| products/ | User-facing AI products, documentation, and evaluation cases |
 
 ## Philosophy
 

@@ -1,0 +1,20 @@
+.learning-path-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.learning-path-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.5rem, 3vw, 2rem);
+  background: var(--bg-secondary);
+}
+
+.learning-path-card .card-arrow { margin-top: auto; padding-top: 1.5rem; }
+.learning-path-topics { list-style: none; padding: 0; margin: 0 0 1rem; color: var(--text-secondary); font-size: .88rem; }
+.learning-path-topics li { padding: .35rem 0 .35rem 1.1rem; position: relative; }
+.learning-path-topics li::before { content: "↗"; position: absolute; left: 0; color: var(--accent-cyan); }
+
+@media (max-width: 800px) { .learning-path-grid { grid-template-columns: 1fr; } }

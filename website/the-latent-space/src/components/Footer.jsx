@@ -84,6 +84,7 @@ export default function Footer() {
                 <li><a href="/articles/ml-development-lifecycle">Foundations: ML Development Life Cycle</a></li>
                 <li><a href="/security">AI Security</a></li>
                 <li><a href="/build">Projects</a></li>
+                <li><a href="/products">Products</a></li>
               </ul>
             </div>
 

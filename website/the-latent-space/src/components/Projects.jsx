@@ -20,7 +20,7 @@ export default function Projects() {
           {PROJECTS.map((project) => (
             <div key={project.id} className="project-card card reveal">
               <span className="project-status">
-                {project.status === "placeholder" ? "Placeholder — coming soon" : "Available"}
+                {project.status === "placeholder" ? "In the project pipeline" : "Available"}
               </span>
               <span className="card-tag">{project.identifier}</span>
               <h3 className="card-title">{project.title}</h3>

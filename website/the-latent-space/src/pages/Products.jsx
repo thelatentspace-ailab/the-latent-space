@@ -1,0 +1,40 @@
+import { Link } from "react-router-dom";
+import SectionReveal from "../components/SectionReveal";
+import { PRODUCTS } from "../data/products";
+import "../styles/products.css";
+
+export default function Products() {
+  return (
+    <div className="page products-page">
+      <div className="container">
+        <SectionReveal className="reveal-stagger products-page-heading">
+          <span className="section-label">THE LATENT SPACE · PRODUCT LAB</span>
+          <h1 className="section-heading">Useful AI, built in public.</h1>
+          <p className="section-description">Small, practical tools that turn AI research into something you can try, inspect, and learn from.</p>
+        </SectionReveal>
+        <div className="products-grid reveal-stagger">
+          {PRODUCTS.map((product) => (
+            <article className="product-card card reveal" key={product.id}>
+              <div className="product-card-art" aria-hidden="true">
+                <span className="product-card-art-index">{product.number.replace("PRODUCT ", "")}</span>
+                <span className="product-card-art-shield">⌖</span>
+                <span className="product-card-art-label">UNTRUSTED INPUT → REVIEW</span>
+              </div>
+              <div className="product-card-body">
+                <div className="product-badges"><span className="product-live-dot" /> {product.status}<span>·</span>{product.category}</div>
+                <h2>{product.title}</h2>
+                <p>{product.description}</p>
+                <div className="product-inline-meta"><span>{product.model}</span><span>{product.privacy}</span></div>
+                <Link className="btn btn--primary" to={product.route}>Try the scanner <span aria-hidden="true">→</span></Link>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="products-note card">
+          <span className="card-tag">BUILT IN THE OPEN</span>
+          <p>Each product includes its model, limitations, and a way to reproduce the demo. New tools will appear here as they are ready to use.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

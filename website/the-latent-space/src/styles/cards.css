@@ -468,6 +468,15 @@
   display: block;
 }
 
+.build-log { margin-top: 3rem; }
+.build-log .project-card { max-width: 820px; }
+.build-outcome { color: var(--text-secondary); font-size: .92rem; margin: 0 0 1.25rem; }
+.build-outcome strong { color: var(--text-primary); }
+.build-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.build-next { margin: 3rem 0; padding: 2rem; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--bg-secondary); }
+.build-next .card-title, .build-next .card-description { margin-bottom: .5rem; }
+.build-planned-heading { margin: 3rem 0 1.5rem; font-size: clamp(1.5rem, 2vw, 2rem); }
+
 .about-content {
   display: grid;
   grid-template-columns: minmax(240px, 0.78fr) minmax(0, 1.5fr);

@@ -8,9 +8,11 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "deploy": "npm run build && echo 'Upload dist/ to Cloudflare Pages'"
+    "deploy": "npm run build && echo 'Deploy dist/ with Vercel'"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

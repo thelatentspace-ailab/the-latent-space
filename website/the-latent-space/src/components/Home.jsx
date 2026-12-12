@@ -6,6 +6,8 @@ import LatestDiscoveries from "./LatestDiscoveries";
 import Projects from "./Projects";
 import AboutSection from "./About";
 import { ARTICLES } from "../data/articles";
+import LearningPaths from "./LearningPaths";
+import ProductSpotlight from "./ProductSpotlight";
 
 const FEATURED_PUBLICATION = ARTICLES.find((a) => a.featured);
 
@@ -78,6 +80,8 @@ export default function Home() {
         </section>
         <FeaturedExperiment />
         <ExploreDomains />
+        <LearningPaths />
+        <ProductSpotlight />
         <Playground />
         <LatestDiscoveries />
         <Projects />
