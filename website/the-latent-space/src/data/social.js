@@ -10,7 +10,7 @@ export const SOCIAL = {
 };
 
 export const NAV_LINKS = [
-  { label: "Explore", href: "#explore" },
+  { label: "Explore", href: "/#explore" },
   { label: "Experiments", href: "/experiments" },
   { label: "Build", href: "/build" },
   { label: "Security", href: "/security" },

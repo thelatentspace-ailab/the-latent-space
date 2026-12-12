@@ -1,5 +1,18 @@
 export const EXPERIMENTS = [
   {
+    id: "TLS-ML-001",
+    title: "Building Your First End-to-End Machine Learning Pipeline",
+    category: "Machine Learning Foundations",
+    description:
+      "Explore the complete machine learning workflow through a hands-on regression experiment, from understanding raw data to evaluating model predictions.",
+    difficulty: "Beginner",
+    readTime: "45–60 min",
+    colabUrl: "https://colab.research.google.com/github/thelatentspace-ailab/the-latent-space/blob/main/experiments/001-first-machine-learning-pipeline/notebook.ipynb",
+    githubUrl: "https://github.com/thelatentspace-ailab/the-latent-space/tree/main/experiments/001-first-machine-learning-pipeline",
+    route: "/experiments/ml-pipeline-001",
+    tags: ["BEGINNER", "MACHINE LEARNING", "REGRESSION", "45-60 MIN"],
+  },
+  {
     id: "TLS-001",
     title: "How Does an LLM Actually Read Your Text?",
     category: "LLM Fundamentals",
@@ -107,3 +120,6 @@ export const EXPERIMENTS = [
 
 export const getExperimentById = (id) =>
   EXPERIMENTS.find((exp) => exp.id === id);
+
+export const getExperimentBySlug = (slug) =>
+  EXPERIMENTS.find((exp) => exp.route === `/experiments/${slug}`);

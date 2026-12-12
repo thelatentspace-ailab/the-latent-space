@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { SOCIAL_LINKS } from "../data/social";
 import "./../styles/cards.css";
@@ -41,13 +42,23 @@ const Icon = ({ name, size = 16 }) => {
 };
 
 export default function Footer() {
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 600);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <>
       <button
-        className="back-to-top"
+        className={`back-to-top ${showBackToTop ? "visible" : ""}`}
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         aria-label="Back to top"
+        aria-hidden={!showBackToTop}
+        tabIndex={showBackToTop ? 0 : -1}
       >
         ↑
       </button>
@@ -68,9 +79,10 @@ export default function Footer() {
             <div className="footer-section">
               <div className="footer-section-title">Explore</div>
               <ul>
-                <li><a href="#experiments">Experiments</a></li>
-                <li><a href="#domains">AI Fundamentals</a></li>
-                <li><a href="#security">AI Security</a></li>
+                <li><a href="/experiments">Experiments</a></li>
+                <li><a href="/#domains">AI Fundamentals</a></li>
+                <li><a href="/articles/ml-development-lifecycle">Foundations: ML Development Life Cycle</a></li>
+                <li><a href="/security">AI Security</a></li>
                 <li><a href="/build">Projects</a></li>
               </ul>
             </div>
@@ -92,7 +104,7 @@ export default function Footer() {
               <div className="footer-section-title">Resources</div>
               <ul>
                 <li><a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab</a></li>
-                <li><a href="#documentation">Documentation</a></li>
+                <li><a href="/#discoveries">Publications</a></li>
               </ul>
             </div>
           </div>
@@ -130,7 +142,16 @@ export default function Footer() {
             justify-content: center;
             z-index: 90;
             transition: bottom 0.4s ease, transform 0.3s ease, border-color 0.3s ease;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0s linear 0.25s, transform 0.25s ease;
+          }
+          .back-to-top.visible {
             opacity: 0.9;
+            visibility: visible;
+            pointer-events: auto;
+            transition-delay: 0s;
           }
           .back-to-top:hover {
             border-color: var(--accent-primary);

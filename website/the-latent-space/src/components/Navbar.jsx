@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { Link, useLocation } from "react-router-dom";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import { NAV_LINKS, SOCIAL_LINKS } from "../data/social";
@@ -37,6 +38,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const navRef = useRef(null);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -45,28 +47,50 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen]);
+
   const toggleMobile = () => setMobileOpen((o) => !o);
   const closeMobile = () => setMobileOpen(false);
+  const isActive = (href) => {
+    const targetPath = href.split("#")[0] || "/";
+    return pathname === targetPath;
+  };
 
   return (
     <>
       <nav ref={navRef} className={`navbar ${scrolled ? "navbar--scrolled" : ""}`} aria-label="Main navigation">
         <div className="navbar-inner">
-          <a href="/" className="navbar-brand" onClick={closeMobile}>
+          <Link to="/" className="navbar-brand" onClick={closeMobile}>
             <Logo size={26} />
             <span>The Latent Space</span>
-          </a>
+          </Link>
 
           <div className="navbar-nav">
             {NAV_LINKS.map((link) => (
-              <a
+              <Link
                 key={link.label}
-                href={link.href}
+                to={link.href}
                 onClick={closeMobile}
-                className={link.href === window.location.pathname ? "active" : ""}
+                className={isActive(link.href) ? "active" : ""}
+                aria-current={isActive(link.href) ? "page" : undefined}
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
           </div>
 
@@ -80,7 +104,13 @@ export default function Navbar() {
             ))}
           </div>
 
-          <button className="navbar-toggle" onClick={toggleMobile} aria-label="Toggle menu" aria-expanded={mobileOpen}>
+          <button
+            className={`navbar-toggle ${mobileOpen ? "active" : ""}`}
+            onClick={toggleMobile}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            aria-controls="primary-mobile-navigation"
+          >
             <span />
             <span />
             <span />
@@ -92,14 +122,31 @@ export default function Navbar() {
         className={`navbar-mobile ${mobileOpen ? "open" : ""}`}
         role="navigation"
         aria-label="Mobile menu"
+        id="primary-mobile-navigation"
         aria-hidden={!mobileOpen}
         inert={!mobileOpen}
       >
-        <div className="navbar-mobile-inner">
+        <div className="navbar-mobile-header">
+          <Link to="/" className="navbar-brand" onClick={closeMobile}>
+            <Logo size={26} />
+            <span>The Latent Space</span>
+          </Link>
+          <button className="navbar-mobile-close" onClick={closeMobile} aria-label="Close menu">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <div className="navbar-mobile-inner" aria-label="Site pages">
           {NAV_LINKS.map((link) => (
-            <a key={link.label} href={link.href} onClick={closeMobile}>
-              {link.label}
-            </a>
+            <Link
+              key={link.label}
+              to={link.href}
+              onClick={closeMobile}
+              className={isActive(link.href) ? "active" : ""}
+              aria-current={isActive(link.href) ? "page" : undefined}
+            >
+              <span>{link.label}</span>
+              <span className="navbar-mobile-link-arrow" aria-hidden="true">↗</span>
+            </Link>
           ))}
         </div>
         <div className="navbar-mobile-social">

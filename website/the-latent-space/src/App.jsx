@@ -1,31 +1,60 @@
 import { useEffect } from "react";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Outlet, RouterProvider } from "react-router-dom";
 import Home from "./components/Home";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
 import Experiments from "./pages/Experiments";
 import Build from "./pages/Build";
 import Security from "./pages/Security";
 import About from "./pages/About";
+import Article from "./pages/Article";
+import ExperimentDetail from "./pages/ExperimentDetail";
+
+function SiteLayout() {
+  return (
+    <>
+      <Navbar />
+      <main className="site-main">
+        <Outlet />
+      </main>
+      <Footer />
+    </>
+  );
+}
 
 const router = createBrowserRouter([
   {
-    path: "/",
-    element: <Home />,
-  },
-  {
-    path: "/experiments",
-    element: <Experiments />,
-  },
-  {
-    path: "/build",
-    element: <Build />,
-  },
-  {
-    path: "/security",
-    element: <Security />,
-  },
-  {
-    path: "/about",
-    element: <About />,
+    element: <SiteLayout />,
+    children: [
+      {
+        path: "/",
+        element: <Home />,
+      },
+      {
+        path: "/experiments",
+        element: <Experiments />,
+      },
+      {
+        path: "/experiments/:slug",
+        element: <ExperimentDetail />,
+      },
+      {
+        path: "/build",
+        element: <Build />,
+      },
+      {
+        path: "/security",
+        element: <Security />,
+      },
+      {
+        path: "/about",
+        element: <About />,
+      },
+      {
+        path: "/articles/:slug",
+        element: <Article />,
+      },
+    ],
   },
 ]);
 
