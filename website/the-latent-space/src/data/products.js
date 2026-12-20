@@ -22,6 +22,17 @@ export const PRODUCTS = [
     privacy: "Local-first",
   },
   {
+    id: "tabsift",
+    number: "PRODUCT 003",
+    title: "TabSift",
+    category: "BROWSER AGENT · INTENT-AWARE REMINDERS",
+    description: "A voice-first browser task assistant with a configurable nudge interval, editable speech capture, and optional Google Tasks sync.",
+    status: "Developer preview",
+    route: "/products/tabsift",
+    model: "Voice capture · Google Tasks API",
+    privacy: "User-triggered reminders",
+  },
+  {
     id: "harnesslab",
     number: "PRODUCT 004",
     title: "HarnessLab",

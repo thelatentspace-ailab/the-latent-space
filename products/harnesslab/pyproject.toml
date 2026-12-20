@@ -12,6 +12,9 @@ license = { file = "LICENSE" }
 authors = [{ name = "The Latent Space AI Lab" }]
 dependencies = ["PyYAML>=6.0,<7", "streamlit>=1.40,<2"]
 
+[project.optional-dependencies]
+local-model = ["torch>=2.2,<3", "transformers>=4.45,<6", "accelerate>=0.34,<2"]
+
 [project.scripts]
 harnesslab = "harnesslab.cli:main"
 

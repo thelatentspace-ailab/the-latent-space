@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "TabSift \u2014 Intent-aware reminders",
+  "short_name": "TabSift",
+  "version": "0.2.0",
+  "description": "Capture a task with your voice from a small scheduled browser launcher.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "sidePanel",
+    "identity",
+    "storage"
+  ],
+  "optional_permissions": [
+    "alarms",
+    "notifications"
+  ],
+  "optional_host_permissions": [
+    "https://generativelanguage.googleapis.com/*",
+    "https://tasks.googleapis.com/*",
+    "https://www.googleapis.com/*",
+    "https://www.irctc.co.in/*",
+    "https://irctc.co.in/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open TabSift",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "Open TabSift for this tab"
+    }
+  },
+  "oauth2": {
+    "client_id": "SET_YOUR_CHROME_EXTENSION_OAUTH_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/tasks"
+    ]
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

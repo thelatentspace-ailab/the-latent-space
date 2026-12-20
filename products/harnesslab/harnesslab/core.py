@@ -267,6 +267,16 @@ class ToolGateway:
             "blocked_actions": self._blocked,
         }
 
+    @property
+    def registered_tools(self) -> Mapping[str, Tool]:
+        """Tools registered by the host; adapters should still call via this gateway."""
+        return self._tools
+
+    @property
+    def allowed_tools(self) -> tuple[str, ...]:
+        """Configured tool names, including names not registered in this runtime."""
+        return self._config.allowed_tools
+
     def call(self, name: str, arguments: Mapping[str, Any] | None = None) -> Any:
         args = dict(arguments or {})
         if perf_counter() >= self._deadline:

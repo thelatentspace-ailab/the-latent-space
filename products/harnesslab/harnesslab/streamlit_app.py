@@ -9,6 +9,7 @@ import streamlit as st
 
 from harnesslab.core import HarnessConfig, HarnessRunner, ModuleSettings
 from harnesslab.demo import DemoResearchAgent, build_demo_tools
+from harnesslab.huggingface_agent import DEFAULT_MODEL_ID, HuggingFaceLocalAgent
 from harnesslab.profiles import MODULES, make_profile, profile_names
 
 st.set_page_config(
@@ -73,6 +74,23 @@ def run_configured(task: str, config: HarnessConfig, *, approve_writes: bool, si
     )
 
 
+@st.cache_resource(show_spinner=False)
+def load_local_agent(model_id: str) -> HuggingFaceLocalAgent:
+    agent = HuggingFaceLocalAgent(model_id)
+    agent._load()
+    return agent
+
+
+def run_selected(task: str, config: HarnessConfig, *, approve_writes: bool, simulate_timeout: bool, model_id: str) -> Any:
+    agent = load_local_agent(model_id) if st.session_state.get("agent_mode") == "Hugging Face · local model" else DemoResearchAgent()
+    return HarnessRunner(config).run(
+        task,
+        agent,
+        build_demo_tools(fail_first_search=simulate_timeout),
+        approve=lambda _tool, _arguments: approve_writes,
+    )
+
+
 def result_card(title: str, result: Any) -> None:
     st.subheader(title)
     st.caption(f"Profile: {result.profile} · Run: `{result.run_id[:8]}`")
@@ -113,6 +131,21 @@ st.write("Choose a profile, switch harness modules on or off, then replay the sa
 st.caption("Local demo · no model key · no web or email calls · simulated tools only")
 
 with st.sidebar:
+    st.header("0 · Choose an agent")
+    st.selectbox(
+        "Agent runtime",
+        ["Offline demo agent", "Hugging Face · local model"],
+        key="agent_mode",
+        on_change=invalidate_comparison,
+        help="The offline demo is instant. Local model mode downloads open weights from Hugging Face once and runs them on this computer.",
+    )
+    if st.session_state.get("agent_mode") == "Hugging Face · local model":
+        model_id = st.text_input("Hugging Face model ID", value=DEFAULT_MODEL_ID, key="hf_model_id", on_change=invalidate_comparison)
+        st.caption("Apache 2.0 · 1.5B parameters · first run needs an internet connection and several GB of disk space. Inference is local.")
+        st.caption("HF_TOKEN is optional for this public model. Set it in your shell if your account needs authenticated downloads; never commit it.")
+        st.warning("The model can take time to download and may respond slowly on CPU. Demo tools remain simulated: no live web search or email.")
+    else:
+        model_id = DEFAULT_MODEL_ID
     st.header("1 · Choose a starting point")
     uploaded = st.file_uploader("Load a YAML config", type=["yaml", "yml"], help="Import an existing HarnessLab config. Your file stays in this local app session.")
     if uploaded is not None:
@@ -196,7 +229,7 @@ workbench_tab, config_tab, compatibility_tab = st.tabs(["▶ Run & compare", "�
 
 with workbench_tab:
     st.subheader("Replay one task against two setups")
-    st.write("The baseline turns off optional modules. Your selected setup uses the switches in the sidebar. Both runs use the same offline demo tools.")
+    st.write("The baseline turns off optional modules. Your selected setup uses the switches in the sidebar. Both runs use the same simulated tools; choose a local Hugging Face model if you want model-generated actions.")
     scenario = st.radio(
         "Choose one behavior to inspect",
         options=["Side-effect approval", "Transient tool failure", "Ordinary research"],
@@ -223,7 +256,11 @@ with workbench_tab:
         baseline = make_profile("minimal")
         demo_task = f"{task.strip()} and email me a short summary" if scenario == "Side-effect approval" else task.strip()
         baseline_result = run_configured(demo_task, baseline, approve_writes=False, simulate_timeout=simulate_timeout)
-        selected_result = run_configured(demo_task, config, approve_writes=approve_writes, simulate_timeout=simulate_timeout)
+        try:
+            selected_result = run_selected(demo_task, config, approve_writes=approve_writes, simulate_timeout=simulate_timeout, model_id=model_id)
+        except Exception as error:
+            st.error(f"Could not start the selected agent: {error}")
+            st.stop()
         st.session_state["comparison"] = (baseline_result, selected_result)
         st.session_state["comparison_task"] = demo_task
     if "comparison" in st.session_state:

@@ -24,6 +24,29 @@ On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1
 
 The workbench opens in your browser. No API key, model download, or network service is needed for the demo.
 
+### Run the local Hugging Face agent
+
+HarnessLab also has an optional agent powered by `Qwen/Qwen2.5-1.5B-Instruct` (Apache 2.0). It downloads the public model weights from Hugging Face and runs inference on your computer, so there is no per-request hosted inference charge. The model is about 1.5B parameters; allow several GB for the download and expect slower responses on CPU. The demo tools stay simulated, even in model mode.
+
+Install the optional dependencies from `products/harnesslab`:
+
+```bash
+python -m pip install '.[local-model]'
+```
+
+Then launch HarnessLab and choose **Hugging Face · local model** in the sidebar. The first run downloads the model and later runs use the local Hugging Face cache.
+
+This model is public, so a token is normally not needed. If you want to use your Hugging Face token for authenticated downloads, set `HF_TOKEN` in the terminal before launching Streamlit:
+
+```bash
+export HF_TOKEN="hf_your_token"
+python -m streamlit run harnesslab/streamlit_app.py
+```
+
+On Windows PowerShell, use `$env:HF_TOKEN="hf_your_token"`. Do not paste your token into source code, commit it, or share it in chat. Hosted Hugging Face inference is a separate service and may require paid credits; this local mode does not use it.
+
+The model proposes JSON tool actions, but every action still goes through HarnessLab's allowlist, step cap, approval, retry, and trace controls. The model cannot make this demo's search or email tools access the internet.
+
 1. Choose **Side-effect approval** to compare an unapproved demo email with the selected harness.
 2. Choose **Transient tool failure** to see retry behavior on a simulated, retry-safe search tool.
 3. Toggle modules in the sidebar and replay the same task.

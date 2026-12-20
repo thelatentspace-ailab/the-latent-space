@@ -55,6 +55,10 @@ const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import("./pages/ProjectLens")).default }),
       },
       {
+        path: "/products/tabsift",
+        lazy: async () => ({ Component: (await import("./pages/TabSift")).default }),
+      },
+      {
         path: "/products/harnesslab",
         lazy: async () => ({ Component: (await import("./pages/HarnessLab")).default }),
       },

@@ -17,15 +17,15 @@ export default function Products() {
             <article className="product-card card reveal" key={product.id}>
               <div className="product-card-art" aria-hidden="true">
                 <span className="product-card-art-index">{product.number.replace("PRODUCT ", "")}</span>
-                <span className="product-card-art-shield">{product.id === "project-lens" ? "◉" : product.id === "harnesslab" ? "⌘" : "⌖"}</span>
-                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : "UNTRUSTED INPUT → REVIEW"}</span>
+                <span className="product-card-art-shield">{product.id === "project-lens" ? "◉" : product.id === "tabsift" ? "↗" : product.id === "harnesslab" ? "⌘" : "⌖"}</span>
+                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : "UNTRUSTED INPUT → REVIEW"}</span>
               </div>
               <div className="product-card-body">
                 <div className="product-badges"><span className="product-live-dot" /> {product.status}<span>·</span>{product.category}</div>
                 <h2>{product.title}</h2>
                 <p>{product.description}</p>
                 <div className="product-inline-meta"><span>{product.model}</span><span>{product.privacy}</span></div>
-                <Link className="btn btn--primary" to={product.route}>{product.id === "project-lens" ? "Open ProjectLens" : product.id === "harnesslab" ? "Explore HarnessLab" : "Try the scanner"} <span aria-hidden="true">→</span></Link>
+                <Link className="btn btn--primary" to={product.route}>{product.id === "project-lens" ? "Open ProjectLens" : product.id === "tabsift" ? "Explore TabSift" : product.id === "harnesslab" ? "Explore HarnessLab" : "Try the scanner"} <span aria-hidden="true">→</span></Link>
               </div>
             </article>
           ))}
