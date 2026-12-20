@@ -55,6 +55,14 @@ const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import("./pages/ProjectLens")).default }),
       },
       {
+        path: "/products/harnesslab",
+        lazy: async () => ({ Component: (await import("./pages/HarnessLab")).default }),
+      },
+      {
+        path: "/articles/harness-engineering-for-agents",
+        lazy: async () => ({ Component: (await import("./pages/HarnessEngineeringArticle")).default }),
+      },
+      {
         path: "/security",
         element: <Security />,
       },

@@ -1,0 +1,26 @@
+profile: safe-default
+execution:
+  max_steps: 8
+  timeout_seconds: 60
+  retry_limit: 1
+context:
+  char_budget: 4000
+policy:
+  allowed_tools:
+    - search_web
+    - send_email
+  approval_required_for:
+    - write
+modules:
+  retry:
+    enabled: true
+  context_compaction:
+    enabled: true
+  write_approval:
+    enabled: true
+  session_memory:
+    enabled: false
+  final_verification:
+    enabled: true
+  trace_capture:
+    enabled: true

@@ -21,4 +21,15 @@ export const PRODUCTS = [
     model: "SmolVLM · browser local",
     privacy: "Local-first",
   },
+  {
+    id: "harnesslab",
+    number: "PRODUCT 004",
+    title: "HarnessLab",
+    category: "AGENT ENGINEERING · OPEN SOURCE",
+    description: "Compose agent harness modules from YAML or a local Streamlit workbench, then compare runs with deterministic demo tools.",
+    status: "Open-source preview",
+    route: "/products/harnesslab",
+    model: "Bring your own agent",
+    privacy: "Local demo · no API key",
+  },
 ];

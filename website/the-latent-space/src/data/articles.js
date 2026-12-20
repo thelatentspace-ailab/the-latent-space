@@ -55,6 +55,18 @@ export const ARTICLES = [
     published: false,
   },
   {
+    id: "tls-007",
+    identifier: "ARTICLE 007",
+    category: "AI Agents · Systems Engineering",
+    title: "Harness Engineering: Building the System Around an AI Agent",
+    subtitle: "A practical guide to agent harnesses: control loops, tools, memory, approvals, adapters, evaluation, and the limits of plug-and-play systems.",
+    description: "A beginner-friendly field guide to harness engineering in agentic systems, with a browser-agent walkthrough, security boundaries, replay-based evaluation, and an open-source workbench.",
+    readTime: "14 min",
+    difficulty: "Beginner to Intermediate",
+    route: "/articles/harness-engineering-for-agents",
+    published: true,
+  },
+  {
     id: "tls-006",
     identifier: "ARTICLE 001",
     category: "Foundations / Machine Learning",

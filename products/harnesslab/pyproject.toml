@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tls-harnesslab"
+version = "0.1.0"
+description = "A local workbench for composing and comparing agent harness modules."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "The Latent Space AI Lab" }]
+dependencies = ["PyYAML>=6.0,<7", "streamlit>=1.40,<2"]
+
+[project.scripts]
+harnesslab = "harnesslab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["harnesslab*"]

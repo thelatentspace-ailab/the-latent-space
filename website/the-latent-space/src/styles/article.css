@@ -1453,3 +1453,24 @@ mark.article-highlight::after {
   .article-highlighter-fab-wrap { right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); }
   .article-highlighter-toggle { width: 3.25rem; height: 3.25rem; }
 }
+
+/* Harness engineering guide */
+.harness-article-equation { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.55rem; margin:1.25rem 0; padding:1rem; border:1px solid var(--border-subtle); border-radius:10px; background:var(--bg-secondary); }
+.harness-article-equation span,.harness-article-equation strong { padding:.45rem .65rem; border:1px solid rgba(85,214,232,.2); border-radius:7px; color:var(--accent-cyan); font:600 .67rem var(--font-mono); }
+.harness-article-equation strong { color:var(--text-primary); }.harness-article-equation b { color:var(--text-secondary); }
+.harness-article-table-wrap { overflow-x:auto; margin:1.15rem 0; border:1px solid var(--border-subtle); border-radius:9px; }
+.harness-article-table { width:100%; border-collapse:collapse; min-width:590px; background:var(--bg-secondary); }
+.harness-article-table th,.harness-article-table td { padding:.75rem .85rem; border-bottom:1px solid var(--border-subtle); text-align:left; vertical-align:top; font-size:.78rem; line-height:1.55; }
+.harness-article-table th { color:var(--accent-cyan); font:600 .61rem var(--font-mono); text-transform:uppercase; letter-spacing:.06em; }
+.harness-article-table td:first-child { color:var(--text-primary); font-weight:600; white-space:nowrap; }.harness-article-table tr:last-child td { border-bottom:0; }
+.harness-component-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; margin:1rem 0; }
+.harness-component-list>div,.harness-compatibility-cards>div { padding:.9rem 1rem; border:1px solid var(--border-subtle); border-radius:9px; background:var(--bg-secondary); }
+.harness-component-list>div>span { color:var(--accent-cyan); font:600 .6rem var(--font-mono); }
+.harness-component-list h3,.harness-compatibility-cards h3 { margin:.42rem 0 .3rem; font:500 1rem var(--font-heading); }
+.harness-component-list p,.harness-compatibility-cards p { margin:0; color:var(--text-secondary); font-size:.75rem; line-height:1.6; }
+.harness-steps { display:grid; gap:.55rem; padding-left:1.4rem; }.harness-steps li { padding:.65rem .75rem; border-left:2px solid rgba(85,214,232,.35); color:var(--text-secondary); font-size:.8rem; line-height:1.65; }.harness-steps strong { color:var(--text-primary); }
+.harness-compatibility-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin:1rem 0; }
+.compat-chip { display:inline-flex; padding:.25rem .4rem; border-radius:4px; font:600 .52rem var(--font-mono); letter-spacing:.06em; }.compat-chip.control { color:#6fe0bb; background:rgba(111,224,187,.1); }.compat-chip.observe { color:#f0c36b; background:rgba(240,195,107,.1); }.compat-chip.unsupported { color:#a7b4c2; background:rgba(167,180,194,.1); }
+.article-code { overflow-x:auto; padding:1rem; border:1px solid var(--border-subtle); border-radius:9px; background:#07111c; color:#c4e9ed; font:500 .7rem/1.7 var(--font-mono); }
+.article-code code { white-space:pre; }
+@media(max-width:700px) { .harness-component-list,.harness-compatibility-cards { grid-template-columns:1fr; }.harness-article-equation { gap:.35rem; }.harness-article-equation span,.harness-article-equation strong { font-size:.58rem; } }
