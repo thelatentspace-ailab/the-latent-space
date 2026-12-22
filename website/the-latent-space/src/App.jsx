@@ -76,6 +76,10 @@ const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import("./pages/HarnessEngineeringArticle")).default }),
       },
       {
+        path: "/articles/debugging-ai-agents-with-execution-forensics",
+        lazy: async () => ({ Component: (await import("./pages/TraceMindArticle")).default }),
+      },
+      {
         path: "/security",
         element: <Security />,
       },

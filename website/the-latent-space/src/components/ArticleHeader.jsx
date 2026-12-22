@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-export default function ArticleHeader({ article }) {
+export default function ArticleHeader({ article, startId = "why-lifecycle" }) {
   return (
     <header className="article-header">
       <div className="article-header-bg">
@@ -33,7 +33,7 @@ export default function ArticleHeader({ article }) {
             <span>Reading time</span>
           </span>
         </div>
-        <a className="article-start-link" href="#why-lifecycle">
+        <a className="article-start-link" href={`#${startId}`}>
           Start reading
           <span aria-hidden="true">↓</span>
         </a>

@@ -80,6 +80,19 @@ export const ARTICLES = [
     featured: true,
     published: true,
   },
+  {
+    id: "tls-008",
+    identifier: "ARTICLE 008",
+    category: "AI Agents · Observability",
+    title: "How Do You Debug an AI Agent That Failed?",
+    subtitle: "A practical guide to AI execution forensics: ingest traces, rebuild the execution graph, and turn deterministic detectors into evidence-backed findings.",
+    description:
+      "A practical field guide to AI execution forensics. Learn how to trace an agent run, reconstruct its execution graph, run deterministic detectors, and compare releases with evidence-backed findings.",
+    readTime: "12 min",
+    difficulty: "Intermediate",
+    route: "/articles/debugging-ai-agents-with-execution-forensics",
+    published: true,
+  },
 ];
 
 export const getArticleById = (id) => ARTICLES.find((a) => a.id === id);
