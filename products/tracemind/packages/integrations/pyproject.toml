@@ -1,0 +1,9 @@
+[project]
+name = "tracemind-integrations"
+version = "0.1.0"
+description = "TraceMind framework integrations (LangChain, LangGraph)"
+requires-python = ">=3.12"
+dependencies = [
+    "tracemind-core",
+    "tracemind-ingestion",
+]

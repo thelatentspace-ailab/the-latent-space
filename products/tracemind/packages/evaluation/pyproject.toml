@@ -1,0 +1,14 @@
+[project]
+name = "tracemind-evaluation"
+version = "0.1.0"
+description = "TraceMind benchmark suite and evaluation"
+requires-python = ">=3.12"
+dependencies = [
+    "tracemind-core",
+    "tracemind-ingestion",
+    "tracemind-storage",
+    "tracemind-trace-engine",
+    "tracemind-diagnostics",
+    "tracemind-analytics",
+    "tracemind-comparison",
+]

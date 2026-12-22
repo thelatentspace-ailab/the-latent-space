@@ -1,0 +1,124 @@
+[workspace]
+name = "tracemind"
+version = "0.1.0"
+members = [
+    "packages/core",
+    "packages/ingestion",
+    "packages/storage",
+    "packages/trace_engine",
+    "packages/analytics",
+    "packages/diagnostics",
+    "packages/comparison",
+    "packages/integrations",
+    "packages/evaluation",
+    "apps/api",
+    "apps/web",
+    "sdk/python",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = [
+    ".git",
+    "__pycache__",
+    "*.pyc",
+    ".venv",
+    "node_modules",
+    "dist",
+    "build",
+    "*.egg-info",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # Pycodestyle errors
+    "F",    # Pyflakes
+    "I",    # Isort
+    "UP",   # Pyupgrade
+    "B",    # Flake8-bugbear
+    "C4",   # Flake8-comprehensions
+    "D",    # Pydocstyle
+    "N",    # Pep8-naming
+    "S",    # Flake8-bandit (security)
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "B008",  # function calls in default args
+    "D100",  # missing docstring in public module (gradual)
+    "D101",  # missing docstring in public class (gradual)
+    "D102",  # missing docstring in public method (gradual)
+    "D103",  # missing docstring in public function (gradual)
+    "D107",  # missing docstring in __init__ (gradual)
+    "D105",  # missing docstring in magic method (gradual)
+    "D205",  # blank line required after summary line
+    "S101",  # assert used (allowed in tests)
+    "S311",  # pseudo-random (not used for crypto)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
+
+[tool.ruff.format]
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = true
+preview = true
+
+[tool.mypy]
+python_version = "3.13"
+warn_return_any = true
+warn_unused_ignores = true
+strict = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+
+[project]
+name = "tracemind-workspace"
+version = "0.1.0"
+description = "TraceMind - AI Execution Forensics and Root-Cause Analysis Platform"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10,<3",
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13,<2",
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "opentelemetry-api>=1.30,<2",
+    "opentelemetry-sdk>=1.30,<2",
+    "opentelemetry-exporter-otlp-proto-http>=1.30,<2",
+    "polars>=1.10,<2",
+    "python-multipart>=0.0,<1",
+    "pyyaml>=6.0,<7",
+]
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<9",
+    "pytest-asyncio>=0.24,<1",
+    "hypothesis>=6.120,<7",
+    "ruff>=0.10,<1",
+    "mypy>=1.13,<2",
+    "alembic>=1.13,<2",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.5,<10",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [
+    "packages/core/src",
+    "packages/ingestion/src",
+    "packages/storage/src",
+    "packages/trace_engine/src",
+    "packages/diagnostics/src",
+    "packages/analytics/src",
+    "packages/comparison/src",
+    "packages/integrations/src",
+    "packages/evaluation/src",
+    "apps/api/src",
+    "sdk/python/src",
+]

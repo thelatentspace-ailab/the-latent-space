@@ -1,0 +1,24 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - name: Install dependencies
+        run: uv sync --all-extras
+      - name: Run ruff check
+        run: uv run ruff check packages/ apps/ sdk/ tests/ scripts/
+      - name: Run ruff format
+        run: uv run ruff format --check packages/ apps/ sdk/ tests/ scripts/
+      - name: Run mypy
+        run: uv run mypy packages/ apps/ sdk/
+      - name: Run tests
+        run: uv run pytest tests/ packages/ apps/api/tests -v

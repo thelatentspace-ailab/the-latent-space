@@ -1,0 +1,10 @@
+[project]
+name = "tracemind-diagnostics"
+version = "0.1.0"
+description = "TraceMind diagnostic engine (detectors, findings, hypothesis, evidence)"
+requires-python = ">=3.12"
+dependencies = [
+    "tracemind-core",
+    "tracemind-trace-engine",
+]
+
