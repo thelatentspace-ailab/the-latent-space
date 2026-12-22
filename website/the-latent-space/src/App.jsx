@@ -4,6 +4,7 @@ import Home from "./components/Home";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Experiments from "./pages/Experiments";
+import Publications from "./pages/Publications";
 import Build from "./pages/Build";
 import Security from "./pages/Security";
 import About from "./pages/About";
@@ -33,6 +34,10 @@ const router = createBrowserRouter([
       {
         path: "/experiments",
         element: <Experiments />,
+      },
+      {
+        path: "/publications",
+        element: <Publications />,
       },
       {
         path: "/experiments/:slug",

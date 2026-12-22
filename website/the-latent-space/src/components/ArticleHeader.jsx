@@ -10,7 +10,7 @@ export default function ArticleHeader({ article }) {
 
       <div className="article-header-content">
         <nav className="article-breadcrumb" aria-label="Breadcrumb">
-          <Link to="/#discoveries">Publications</Link>
+          <Link to="/publications">Publications</Link>
           <span aria-hidden="true">/</span>
           <span>{article.identifier}</span>
         </nav>

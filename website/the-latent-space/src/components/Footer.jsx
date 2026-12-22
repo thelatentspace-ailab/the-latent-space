@@ -105,7 +105,7 @@ export default function Footer() {
               <div className="footer-section-title">Resources</div>
               <ul>
                 <li><a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab</a></li>
-                <li><a href="/#discoveries">Publications</a></li>
+                <li><a href="/publications">Publications</a></li>
               </ul>
             </div>
           </div>
