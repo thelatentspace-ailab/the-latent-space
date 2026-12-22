@@ -43,4 +43,15 @@ export const PRODUCTS = [
     model: "Bring your own agent",
     privacy: "Local demo · no API key",
   },
+  {
+    id: "tracemind",
+    number: "PRODUCT 005",
+    title: "TraceMind",
+    category: "AI OBSERVABILITY · EXECUTION FORENSICS",
+    description: "Local-first forensics for AI executions. Ingest OpenTelemetry traces, reconstruct the execution graph, and run deterministic detectors to surface root-cause findings.",
+    status: "Open-source preview",
+    route: "/products/tracemind",
+    model: "Deterministic detectors · 12-scenario benchmark",
+    privacy: "Local-first · SQLite · no telemetry",
+  },
 ];
