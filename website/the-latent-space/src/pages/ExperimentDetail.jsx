@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
 import SectionReveal from "../components/SectionReveal";
 import { getExperimentBySlug } from "../data/experiments";
+import NotFound from "./NotFound";
 import "./../styles/cards.css";
 
 export default function ExperimentDetail() {
@@ -22,18 +23,7 @@ export default function ExperimentDetail() {
   }, [slug]);
 
   if (!experiment) {
-    return (
-      <div className="page">
-        <div className="container">
-          <SectionReveal className="reveal-stagger">
-            <h1 className="section-heading">Experiment not found</h1>
-            <p className="section-description">
-              The experiment you requested could not be found.
-            </p>
-          </SectionReveal>
-        </div>
-      </div>
-    );
+    return <NotFound />;
   }
 
   return (

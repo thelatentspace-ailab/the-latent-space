@@ -10,6 +10,7 @@ import ReferencesList from "../components/ReferencesList";
 import NextArticleCard from "../components/NextArticleCard";
 import ArticleSection from "../components/ArticleSection";
 import SectionReveal from "../components/SectionReveal";
+import NotFound from "./NotFound";
 
 const STAGES = [
   { id: "problem-definition", number: 1, title: "Problem Definition", short: "Define the problem and success criteria.", example: "Define success as predicting sale price within ±5% for 90% of homes.", mistakes: ["Defining the problem too vaguely.", "Skipping alignment on success metrics."] },
@@ -59,18 +60,7 @@ export default function Article() {
   }, [article]);
 
   if (!article) {
-    return (
-      <div className="page">
-        <div className="container">
-          <SectionReveal className="reveal-stagger">
-            <h1 className="section-heading">Article not found</h1>
-            <p className="section-description">
-              The publication you requested could not be found.
-            </p>
-          </SectionReveal>
-        </div>
-      </div>
-    );
+    return <NotFound />;
   }
 
   if (!article.published) {

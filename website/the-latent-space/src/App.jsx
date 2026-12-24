@@ -10,10 +10,13 @@ import Security from "./pages/Security";
 import About from "./pages/About";
 import Article from "./pages/Article";
 import ExperimentDetail from "./pages/ExperimentDetail";
+import NotFound from "./pages/NotFound";
+import RouteEffects from "./components/RouteEffects";
 
 function SiteLayout() {
   return (
     <>
+      <RouteEffects />
       <Navbar />
       <main className="site-main">
         <Outlet />
@@ -90,6 +93,14 @@ const router = createBrowserRouter([
       {
         path: "/articles/:slug",
         element: <Article />,
+      },
+      {
+        path: "/404",
+        element: <NotFound />,
+      },
+      {
+        path: "*",
+        element: <NotFound />,
       },
     ],
   },
