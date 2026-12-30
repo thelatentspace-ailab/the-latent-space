@@ -134,11 +134,11 @@ async function transitIndexFrom(base2) {
 }
 
 // lib/adapters/bmtcLive.ts
-var LIVE_TIMEOUT_MS = 1500;
+var LIVE_TIMEOUT_MS = 6e3;
 var BREAK_AFTER = 4;
 var BREAK_MS = 6e4;
 var UNKNOWN_ROUTE_MS = 6 * 36e5;
-var base = () => process.env.BMTC_API_BASE ?? "https://bmtcmobileapistaging.amnex.com/WebAPI";
+var base = () => process.env.BMTC_API_BASE ?? "https://bmtcmobileapi.karnataka.gov.in/WebAPI";
 var liveEnabled = () => process.env.BMTC_LIVE !== "off";
 var failures = 0;
 var openUntil = 0;
@@ -180,10 +180,12 @@ function normaliseVehicle(v, now) {
 function parseRoute(json2, now) {
   const best = /* @__PURE__ */ new Map();
   for (const dir of [json2?.up, json2?.down]) {
+    const stops = Array.isArray(dir?.data) ? dir.data : [], end = (s) => inCity(Number(s?.centerlat), Number(s?.centerlong)) ? [Number(s.centerlong), Number(s.centerlat)] : null;
+    const first = end(stops[0]), last = end(stops[stops.length - 1]), ends = first && last ? { ends: [first, last] } : {};
     const lists = [dir?.mapData, ...Array.isArray(dir?.data) ? dir.data.map((s) => s?.vehicleDetails) : []];
     for (const list of lists) if (Array.isArray(list)) for (const raw of list) {
       const v = normaliseVehicle(raw, now), old = v && best.get(v.vehicleId);
-      if (v && (!old || v.fixedAt > old.fixedAt)) best.set(v.vehicleId, v);
+      if (v && (!old || v.fixedAt > old.fixedAt)) best.set(v.vehicleId, { ...v, ...ends });
     }
   }
   return [...best.values()];
@@ -334,33 +336,54 @@ function busFromClock(p, n, run, ms, source, delayS = 0) {
 // lib/radar.ts
 var MAX_POLLS = 6;
 var MAX_BUSES = 1500;
+var LIVE_BUDGET_MS = 1500;
 var REPOLL_MS = 15e3;
 var FIX_LIVE_MS = 3 * 6e4;
 var FIX_USEFUL_MS = 20 * 6e4;
 var OFF_ROUTE_M = 250;
 var newMemory = () => ({ polledAt: /* @__PURE__ */ new Map(), matched: /* @__PURE__ */ new Map() });
+function sameWay(p, v) {
+  if (!v.ends) return null;
+  const [[ax, ay], [bx, by]] = v.ends, s = pointAt(p.line, 0), e = pointAt(p.line, p.line.length);
+  const with_ = metresBetween(...s, ax, ay) + metresBetween(...e, bx, by), against = metresBetween(...s, bx, by) + metresBetween(...e, ax, ay);
+  return Math.abs(with_ - against) < 400 ? null : with_ < against;
+}
 var clockSecs = (hhmm) => {
   const [h, m] = hhmm.split(":");
   return +h * 3600 + +m * 60;
 };
 function matchVehicles(vehicles, patterns, services, previous) {
   const out = [], taken = /* @__PURE__ */ new Set();
-  for (const v of vehicles) {
+  const gap = (v) => {
+    let low = Infinity;
+    if (v.tripStart) {
+      for (const p of patterns) if (sameWay(p, v) !== false) {
+        for (const r of runningTrips(p, v.fixedAt, services, 90 * 60))
+          if (Math.abs(r.start % 86400 - clockSecs(v.tripStart)) <= 120) low = Math.min(low, Math.abs(r.elapsed - r.dur * shareAtDist(p, snap(p.line, v.lng, v.lat, { nearM: distAtShare(p, r.elapsed / r.dur) }).distM)));
+      }
+    }
+    return low;
+  };
+  for (const { v } of vehicles.map((v2) => ({ v: v2, g: gap(v2) })).sort((a, b) => a.g === b.g ? 0 : a.g - b.g)) {
+    if (v.tripStart) {
+      const until = (clockSecs(v.tripStart) - istClock(v.fixedAt).secs + 86400) % 86400;
+      if (until > 120 && until < 6 * 3600) continue;
+    }
     let best = null;
     for (const p2 of patterns) {
       const runs = runningTrips(p2, v.fixedAt, services, 90 * 60).filter((r) => !taken.has(tripId(p2, r.trip)));
       const run2 = v.tripStart ? runs.find((r) => Math.abs(r.start % 86400 - clockSecs(v.tripStart)) <= 120) : void 0;
-      const expected = run2 && distAtShare(p2, run2.elapsed / run2.dur), s = snap(p2.line, v.lng, v.lat, { heading: v.heading, nearM: expected });
+      const expected = run2 && distAtShare(p2, run2.elapsed / run2.dur), way = sameWay(p2, v), s = snap(p2.line, v.lng, v.lat, { heading: way === null ? v.heading : void 0, nearM: expected });
       if (s.offM > OFF_ROUTE_M) continue;
-      const wrongWay = v.heading !== void 0 && angleGap(v.heading, bearingAt(p2.line, s.distM)) > 100 ? 120 : 0, score = s.offM + wrongWay + (run2 ? 0 : 200);
+      const wrongWay = way === false ? 1e3 : way === null && v.heading !== void 0 && angleGap(v.heading, bearingAt(p2.line, s.distM)) > 100 ? 120 : 0, score = s.offM + wrongWay + (run2 ? 0 : 200);
       if (!best || score < best.score) best = { p: p2, distM: s.distM, score, run: run2 };
     }
     if (!best) continue;
     const { p, distM } = best, share = shareAtDist(p, distM);
     const run = best.run ?? runningTrips(p, v.fixedAt, services, 45 * 60).filter((r) => !taken.has(tripId(p, r.trip))).map((r) => ({ r, off: Math.abs(r.elapsed - share * r.dur) })).filter((x) => x.off < 45 * 60).sort((a, b) => a.off - b.off)[0]?.r;
     const dur = run?.dur ?? (p.trips[1] || 3600), id = run ? tripId(p, run.trip) : `v${v.vehicleId}`;
-    const before = previous.find((m) => m.vehicleId === v.vehicleId && m.pattern === p.id), gap = before ? (v.fixedAt - before.fixedAt) / 1e3 : 0;
-    const moved = before && gap >= 10 && gap < 300 && distM >= before.distM ? (distM - before.distM) / gap : null;
+    const before = previous.find((m) => m.vehicleId === v.vehicleId && m.pattern === p.id), gap2 = before ? (v.fixedAt - before.fixedAt) / 1e3 : 0;
+    const moved = before && gap2 >= 10 && gap2 < 300 && distM >= before.distM ? (distM - before.distM) / gap2 : null;
     taken.add(id);
     out.push({ id, pattern: p.id, trip: run, distM, dur, delayS: run ? run.elapsed - share * run.dur : 0, fixedAt: v.fixedAt, vehicleId: v.vehicleId, speedMps: Math.min(25, moved ?? speedAtShare(p, share, dur)) });
   }
@@ -380,8 +403,8 @@ async function buildRadar(q, d) {
       byRoute.set(b.routeNo, (byRoute.get(b.routeNo) ?? 0) + 1);
     }
   }
-  let livePolled = 0, liveFailed = 0;
-  const learned = [];
+  let livePolled = 0, liveFailed = 0, pending = null, learned = [];
+  let earlyLearned = null;
   const due = (no) => now - (memory2.polledAt.get(no) ?? 0) >= REPOLL_MS;
   const queue = [.../* @__PURE__ */ new Set([
     ...wantedNos.filter((n) => routesByNo.has(n)),
@@ -401,7 +424,9 @@ async function buildRadar(q, d) {
   if (d.live.available()) {
     const following = q.busId ? [...memory2.matched].flatMap(([no, l]) => l.filter((m) => m.id === q.busId).map((m) => ({ no, m })))[0] : void 0;
     queue.forEach((no) => memory2.polledAt.set(no, now));
-    await Promise.all([
+    let settled = false;
+    const timer = { id: void 0 };
+    const work = Promise.all([
       ...queue.map(async (no) => {
         livePolled++;
         try {
@@ -417,7 +442,19 @@ async function buildRadar(q, d) {
         } catch {
         }
       })()] : []
-    ]);
+    ]).then(() => {
+      settled = true;
+    });
+    await Promise.race([work, new Promise((r) => {
+      timer.id = setTimeout(r, LIVE_BUDGET_MS);
+    })]);
+    clearTimeout(timer.id);
+    if (!settled) {
+      const late = [], early = learned;
+      learned = late;
+      pending = work.then(() => late);
+      early.length && (earlyLearned = early);
+    }
   }
   const visible = /* @__PURE__ */ new Set([...byRoute.keys(), ...relevant.map((p) => routes[p.route][0])]);
   let profiles = /* @__PURE__ */ new Map(), forecast = "ok";
@@ -460,7 +497,7 @@ async function buildRadar(q, d) {
   const health = { live: 0, forecast: 0, scheduled: 0 };
   for (const b of result.values()) health[b.source]++;
   const live2 = !d.live.enabled() ? "off" : liveFailed && liveFailed === livePolled ? "down" : liveFailed ? "partial" : d.live.available() ? "ok" : "down";
-  return { body: { now, buses, total, health, telemetry: { live: live2, livePolled, forecast, feedVersion: info.feedVersion } }, learned };
+  return { body: { now, buses, total, health, telemetry: { live: live2, livePolled, forecast, feedVersion: info.feedVersion } }, learned: earlyLearned ?? (pending ? [] : learned), pending };
 }
 
 // lib/handler.ts
@@ -475,8 +512,10 @@ async function handleBuses(url, index, later) {
   if (!nums && !routes.length && !busId) return json({ error: "Give a bbox, routes or bus" }, 400, "no-store");
   try {
     const store = forecastStore(), now = Date.now();
-    const { body, learned } = await buildRadar({ bbox: nums, routes, busId }, { index: await index(), store, live, memory, now });
-    if (learned.length) later(learn(store, learned, now).catch((e) => console.warn("Could not save delay profile:", e.message)));
+    const { body, learned, pending } = await buildRadar({ bbox: nums, routes, busId }, { index: await index(), store, live, memory, now });
+    const save = (seen) => learn(store, seen ?? [], now).catch((e) => console.warn("Could not save delay profile:", e.message));
+    if (learned.length) later(save(learned));
+    if (pending) later(pending.then(save));
     return json(body, 200, "public, s-maxage=15, stale-while-revalidate=30");
   } catch (e) {
     console.error("Radar failed:", e);

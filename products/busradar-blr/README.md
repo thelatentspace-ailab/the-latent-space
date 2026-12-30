@@ -43,7 +43,7 @@ That writes `public/products/busradar-blr/` and `api/busradar.js`. Commit both. 
 
 If `/api/buses` itself is unreachable, the browser runs the timetable tier from the same static files.
 
-**Limits on the live feed.** One request waits at most 1.5 seconds, is never retried, and asks about at most 6 routes: searched routes first, then the visible routes that have waited longest. Four failures in a row pause all calls for a minute. Responses are cached at the edge for 15 seconds. So in a busy view only some buses are live at any moment, and the pill at the top right says how many.
+**Limits on the live feed.** A page load waits at most 1.5 seconds for BMTC. Slower answers (they take up to 3 seconds) finish in the background and show on the next refresh. A request is never retried, and one load asks about at most 6 routes: searched routes first, then the visible routes that have waited longest. Four failures in a row pause all calls for a minute. Responses are cached at the edge for 15 seconds. So in a busy view only some buses are live at any moment, and the pill at the top right says how many.
 
 **The live feed is undocumented.** It may change, block requests or stop, and nobody has granted permission to use it. Ask BMTC before promoting this app widely. `BMTC_LIVE=off` turns it off.
 

@@ -2,7 +2,7 @@
  * The three-tier waterfall. Tier 3 is worked out first and always succeeds, because it needs only bundled files;
  * Tiers 1 and 2 then upgrade individual buses. An upstream outage can lower confidence but never empty the map.
  */
-import { angleGap, bearingAt, boxesMeet, distAtShare, inBox, shareAtDist, snap, speedAtShare, type Pattern } from './geo/snapAndInterpolate';
+import { angleGap, bearingAt, boxesMeet, distAtShare, inBox, metresBetween, pointAt, shareAtDist, snap, speedAtShare, type Pattern } from './geo/snapAndInterpolate';
 import type { BBox, BusesResponse, RadarBus, TierStatus } from './gtfs/types';
 import type { TransitIndex } from './gtfs/serverIndex';
 import type { LiveVehicle } from './adapters/bmtcLive';
@@ -14,6 +14,8 @@ export interface RadarQuery { bbox?: BBox; routes?: string[]; busId?: string }
 export interface RadarDeps { index: TransitIndex; store: ForecastStore; live: LiveSource; memory: RadarMemory; now: number }
 
 export const MAX_POLLS = 6, MAX_BUSES = 1500;
+/** Longest a user waits for BMTC. Slower answers still finish in the background and show on the next poll. */
+export const LIVE_BUDGET_MS = 1500;
 const REPOLL_MS = 15_000, FIX_LIVE_MS = 3 * 60_000, FIX_USEFUL_MS = 20 * 60_000, OFF_ROUTE_M = 250;
 
 interface Matched { id: string; pattern: number; trip?: Running; distM: number; dur: number; delayS: number; speedMps: number; fixedAt: number; vehicleId: string }
@@ -21,19 +23,35 @@ interface Matched { id: string; pattern: number; trip?: Running; distM: number; 
 export interface RadarMemory { polledAt: Map<string, number>; matched: Map<string, Matched[]> }
 export const newMemory = (): RadarMemory => ({ polledAt: new Map(), matched: new Map() });
 
+/** Is this pattern going the way BMTC says the bus is going? null when it didn't say. */
+function sameWay(p: Pattern, v: LiveVehicle): boolean | null {
+  if (!v.ends) return null;
+  const [[ax, ay], [bx, by]] = v.ends, s = pointAt(p.line, 0), e = pointAt(p.line, p.line.length);
+  const with_ = metresBetween(...s, ax, ay) + metresBetween(...e, bx, by), against = metresBetween(...s, bx, by) + metresBetween(...e, ax, ay);
+  return Math.abs(with_ - against) < 400 ? null : with_ < against;            // loops start and end together, so they can't tell
+}
 const clockSecs = (hhmm: string) => { const [h, m] = hhmm.split(':'); return +h * 3600 + +m * 60; };
 
 /** Works out which pattern and trip a GPS fix belongs to, and how late that makes it. */
 export function matchVehicles(vehicles: LiveVehicle[], patterns: Pattern[], services: number[], previous: Matched[]): Matched[] {
   const out: Matched[] = [], taken = new Set<string>();
-  for (const v of vehicles) {
+  // BMTC sometimes lists two buses under one start time. Let the one nearest its timetable claim the trip first.
+  const gap = (v: LiveVehicle) => {
+    let low = Infinity;
+    if (v.tripStart) for (const p of patterns) if (sameWay(p, v) !== false) for (const r of runningTrips(p, v.fixedAt, services, 90 * 60))
+      if (Math.abs((r.start % 86400) - clockSecs(v.tripStart)) <= 120) low = Math.min(low, Math.abs(r.elapsed - r.dur * shareAtDist(p, snap(p.line, v.lng, v.lat, { nearM: distAtShare(p, r.elapsed / r.dur) }).distM)));
+    return low;
+  };
+  for (const { v } of vehicles.map(v => ({ v, g: gap(v) })).sort((a, b) => (a.g === b.g ? 0 : a.g - b.g))) {
+    // Assigned to a trip that hasn't started: it's parked or running empty, so it isn't carrying anyone yet.
+    if (v.tripStart) { const until = (clockSecs(v.tripStart) - istClock(v.fixedAt).secs + 86400) % 86400; if (until > 120 && until < 6 * 3600) continue; }
     let best: { p: Pattern; distM: number; score: number; run?: Running } | null = null;
     for (const p of patterns) {
       const runs = runningTrips(p, v.fixedAt, services, 90 * 60).filter(r => !taken.has(tripId(p, r.trip)));
       const run = v.tripStart ? runs.find(r => Math.abs((r.start % 86400) - clockSecs(v.tripStart!)) <= 120) : undefined;
-      const expected = run && distAtShare(p, run.elapsed / run.dur), s = snap(p.line, v.lng, v.lat, { heading: v.heading, nearM: expected });
+      const expected = run && distAtShare(p, run.elapsed / run.dur), way = sameWay(p, v), s = snap(p.line, v.lng, v.lat, { heading: way === null ? v.heading : undefined, nearM: expected });
       if (s.offM > OFF_ROUTE_M) continue;
-      const wrongWay = v.heading !== undefined && angleGap(v.heading, bearingAt(p.line, s.distM)) > 100 ? 120 : 0, score = s.offM + wrongWay + (run ? 0 : 200);
+      const wrongWay = way === false ? 1000 : way === null && v.heading !== undefined && angleGap(v.heading, bearingAt(p.line, s.distM)) > 100 ? 120 : 0, score = s.offM + wrongWay + (run ? 0 : 200);
       if (!best || score < best.score) best = { p, distM: s.distM, score, run };
     }
     if (!best) continue;
@@ -50,7 +68,7 @@ export function matchVehicles(vehicles: LiveVehicle[], patterns: Pattern[], serv
   return out;
 }
 
-export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: BusesResponse; learned: Observation[] }> {
+export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: BusesResponse; learned: Observation[]; pending: Promise<Observation[]> | null }> {
   const { index, now, memory } = d, { patterns, routes, info, routesByNo } = index, names = { routes, stops: index.stops }, clock = istClock(now);
   const wantedNos = (q.routes ?? []).map(r => r.toUpperCase()), wanted = new Set(wantedNos.flatMap(n => routesByNo.get(n) ?? []));
   const idPattern = q.busId?.match(/^t(\d+)-\d+$/), followed = idPattern ? +idPattern[1] : -1;
@@ -65,7 +83,8 @@ export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: B
   }
 
   // ---- Tier 1: ask about a few routes only. Searched routes go first, then whichever visible route has waited longest.
-  let livePolled = 0, liveFailed = 0; const learned: Observation[] = [];
+  let livePolled = 0, liveFailed = 0, pending: Promise<Observation[]> | null = null, learned: Observation[] = [];
+  let earlyLearned: Observation[] | null = null;
   const due = (no: string) => now - (memory.polledAt.get(no) ?? 0) >= REPOLL_MS;
   const queue = [...new Set([...wantedNos.filter(n => routesByNo.has(n)), ...(followed >= 0 && patterns[followed] ? [routes[patterns[followed].route][0]] : []),
     ...[...byRoute].sort((a, b) => (memory.polledAt.get(a[0]) ?? 0) - (memory.polledAt.get(b[0]) ?? 0) || b[1] - a[1]).map(([no]) => no)])].filter(due).slice(0, MAX_POLLS);
@@ -82,10 +101,14 @@ export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: B
   if (d.live.available()) {
     const following = q.busId ? [...memory.matched].flatMap(([no, l]) => l.filter(m => m.id === q.busId).map(m => ({ no, m })))[0] : undefined;
     queue.forEach(no => memory.polledAt.set(no, now));
-    await Promise.all([
+    let settled = false; const timer = { id: undefined as ReturnType<typeof setTimeout> | undefined };
+    const work = Promise.all([
       ...queue.map(async no => { livePolled++; try { absorb(no, await d.live.fetchRoute(no), true); } catch { liveFailed++; } }),
       ...(following && !queue.includes(following.no) ? [(async () => { try { const v = await d.live.fetchVehicle(following.m.vehicleId); if (v) absorb(following.no, [v], false); } catch { /* the last fix still stands */ } })()] : []),
-    ]);
+    ]).then(() => { settled = true; });
+    await Promise.race([work, new Promise<void>(r => { timer.id = setTimeout(r, LIVE_BUDGET_MS); })]); clearTimeout(timer.id);
+    // Whatever arrives after this point is matched into memory for the next request, and learned from separately.
+    if (!settled) { const late: Observation[] = [], early = learned; learned = late; pending = work.then(() => late); early.length && (earlyLearned = early); }
   }
 
   // ---- Tier 2: usual delay for this route, hour and kind of day.
@@ -123,5 +146,5 @@ export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: B
   }
   const health = { live: 0, forecast: 0, scheduled: 0 }; for (const b of result.values()) health[b.source]++;
   const live: TierStatus = !d.live.enabled() ? 'off' : liveFailed && liveFailed === livePolled ? 'down' : liveFailed ? 'partial' : d.live.available() ? 'ok' : 'down';
-  return { body: { now, buses, total, health, telemetry: { live, livePolled, forecast, feedVersion: info.feedVersion } }, learned };
+  return { body: { now, buses, total, health, telemetry: { live, livePolled, forecast, feedVersion: info.feedVersion } }, learned: earlyLearned ?? (pending ? [] : learned), pending };
 }

@@ -17,8 +17,10 @@ export async function handleBuses(url: URL, index: () => TransitIndex | Promise<
   if (!nums && !routes.length && !busId) return json({ error: 'Give a bbox, routes or bus' }, 400, 'no-store');
   try {
     const store = forecastStore(), now = Date.now();
-    const { body, learned } = await buildRadar({ bbox: nums as BBox | undefined, routes, busId }, { index: await index(), store, live, memory, now });
-    if (learned.length) later(learn(store, learned, now).catch(e => console.warn('Could not save delay profile:', e.message)));
+    const { body, learned, pending } = await buildRadar({ bbox: nums as BBox | undefined, routes, busId }, { index: await index(), store, live, memory, now });
+    const save = (seen: Awaited<typeof pending>) => learn(store, seen ?? [], now).catch(e => console.warn('Could not save delay profile:', e.message));
+    if (learned.length) later(save(learned));
+    if (pending) later(pending.then(save));                                      // keeps the function awake until BMTC's slow answers land
     return json(body, 200, 'public, s-maxage=15, stale-while-revalidate=30');
   } catch (e) {
     console.error('Radar failed:', e);   // the browser falls back to the same timetable files from the CDN

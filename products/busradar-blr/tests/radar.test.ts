@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchRoute, liveAvailable, parseRoute, parseStamp, resetLiveAdapter, type LiveVehicle } from '../lib/adapters/bmtcLive';
+import { fetchRoute, liveAvailable, LIVE_TIMEOUT_MS, parseRoute, parseStamp, resetLiveAdapter, type LiveVehicle } from '../lib/adapters/bmtcLive';
 import { ema, learn, memoryStore, profileKey } from '../lib/adapters/forecastStore';
 import { bearingAt, distAtShare, makeLine, pointAt, shareAtDist, snap } from '../lib/geo/snapAndInterpolate';
 import { encode } from '../lib/geo/polyline';
 import { transitIndex } from '../lib/gtfs/serverIndex';
-import { buildRadar, MAX_BUSES, MAX_POLLS, newMemory, type LiveSource } from '../lib/radar';
+import { buildRadar, matchVehicles, MAX_BUSES, MAX_POLLS, newMemory, type LiveSource } from '../lib/radar';
 import { istClock, runningTrips } from '../lib/schedule';
 
 const index = transitIndex(), WED_9AM = Date.UTC(2026, 11, 30, 3, 30), CENTRE: [number, number, number, number] = [77.55, 12.95, 77.6, 13.0];
@@ -42,10 +43,11 @@ describe('live adapter', () => {
     expect(parseRoute(j, WED_9AM)).toEqual([expect.objectContaining({ vehicleId: '5', tripStart: '08:40', heading: 90, fixedAt: WED_9AM - 30000 })]); expect(parseRoute(null, WED_9AM)).toEqual([]);
   });
   it('gives up at the deadline, never retries, then pauses', async () => {
+    vi.useFakeTimers();
     const f = vi.fn((_u: string, o: RequestInit) => new Promise((_, no) => o.signal!.addEventListener('abort', () => no(new Error('aborted'))))); vi.stubGlobal('fetch', f);
-    const t = Date.now(); const r = await Promise.allSettled([1, 2, 3, 4].map(n => fetchRoute(`R${n}`)));
-    expect(r.every(x => x.status === 'rejected')).toBe(true); expect(Date.now() - t).toBeLessThan(1900); expect(f).toHaveBeenCalledTimes(4); expect(liveAvailable()).toBe(false);
-    await expect(fetchRoute('R5')).rejects.toThrow('paused'); expect(f).toHaveBeenCalledTimes(4);
+    const all = Promise.allSettled([1, 2, 3, 4].map(n => fetchRoute(`R${n}`))); await vi.advanceTimersByTimeAsync(LIVE_TIMEOUT_MS); const r = await all;
+    expect(r.every(x => x.status === 'rejected')).toBe(true); expect(f).toHaveBeenCalledTimes(4); expect(liveAvailable()).toBe(false);
+    await expect(fetchRoute('R5')).rejects.toThrow('paused'); expect(f).toHaveBeenCalledTimes(4); vi.useRealTimers();
   });
 });
 describe('forecast memory', () => {
@@ -75,6 +77,26 @@ describe('waterfall', () => {
   it('never polls more than a handful of routes, and rotates between them', async () => {
     const seen: string[] = [], memory = newMemory(), live: LiveSource = { ...down, fetchRoute: async no => { seen.push(no); return []; } }, go = (now: number) => buildRadar({ bbox: CENTRE }, { index, store: memoryStore(), live, memory, now });
     await go(WED_9AM); expect(seen.length).toBe(MAX_POLLS); await go(WED_9AM + 15000); expect(new Set(seen).size).toBe(MAX_POLLS * 2);
+  });
+  it("doesn't keep users waiting on a slow feed, and shows its answer next time", async () => {
+    const { v } = vehicle('500-D', 240, WED_9AM), memory = newMemory(), store = memoryStore(), slow: LiveSource = { ...down, fetchRoute: () => new Promise(r => setTimeout(() => r([v]), 2200)) }, t = Date.now();
+    const a = await buildRadar({ routes: ['500-D'] }, { index, store, live: slow, memory, now: WED_9AM }); expect(Date.now() - t).toBeLessThan(1800);
+    expect(a.body.health.live).toBe(0); expect(a.body.telemetry.live).toBe('ok'); expect((await a.pending)!.length).toBe(1);
+    const b = await buildRadar({ routes: ['500-D'] }, { index, store, live: slow, memory, now: WED_9AM + 5000 }); expect(b.body.health.live).toBe(1);
+  });
+  it('places real BMTC positions (captured 30 Dec 2026) on the right trip and in the right direction', () => {
+    const f = JSON.parse(readFileSync('tests/fixtures/bmtc-2026-12-30.json', 'utf8'));
+    for (const [no, dirs] of Object.entries(f.routes) as [string, string[][]][]) {
+      const ps = pats(no).sort((a, b) => a.id - b.id); let started = 0, placed = 0, onTrip = 0;
+      dirs.forEach((rows, d) => {
+        const want = ps[d], ends: LiveVehicle['ends'] = [pointAt(want.line, 0), pointAt(want.line, want.line.length)];
+        const vs = rows.map(r => { const [id, lat, lng, heading, at, start] = r.split('|'); return { vehicleId: id, vehicleNo: '', lat: +lat, lng: +lng, heading: +heading, tripStart: start, fixedAt: parseStamp(at)!, ends } satisfies LiveVehicle; });
+        const begun = vs.filter(v => { const [h, m] = v.tripStart.split(':'); return +h * 60 + +m <= 12 * 60 + 45; }), got = matchVehicles(vs, ps, index.info.services, []);
+        started += begun.length; placed += got.length; onTrip += got.filter(m => m.trip).length;
+        expect(got.every(m => m.pattern === want.id)).toBe(true); expect(got.every(m => begun.some(v => v.vehicleId === m.vehicleId))).toBe(true);
+      });
+      console.log(`${no}: ${placed} of ${started} running buses placed, ${onTrip} tied to a timetabled trip`); expect(placed).toBe(started); expect(onTrip / started).toBeGreaterThan(.75);
+    }
   });
   it('caps the city view but reports the true total, quickly', async () => {
     const t = performance.now(), { body } = await buildRadar({ bbox: [77.2, 12.6, 78, 13.4] }, { index, store: memoryStore(), live: down, memory: newMemory(), now: WED_9AM });

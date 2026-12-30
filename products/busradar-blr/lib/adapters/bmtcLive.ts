@@ -2,7 +2,7 @@
  * Adapter for the unofficial Namma BMTC endpoints. Nothing outside this file knows their shape.
  *
  * They are undocumented, carry no service guarantee and may change or disappear, so this module:
- *   - gives up after 1500 ms and never retries;
+ *   - gives up after 6 s and never retries (real replies take 0.4 to 3 s; lib/radar.ts keeps users from waiting on them);
  *   - stops calling altogether for a minute after repeated failures (circuit breaker);
  *   - treats every field as untrusted and drops anything it can't make sense of.
  *
@@ -12,12 +12,14 @@ export interface LiveVehicle {
   vehicleId: string; vehicleNo: string; lat: number; lng: number; heading?: number;
   /** Timetabled start of the trip it is running, "HH:MM" IST. */
   tripStart?: string;
+  /** First and last stop of the direction BMTC lists it under, as [lng, lat]. More trustworthy than `heading`, which is wrong on some buses. */
+  ends?: [[number, number], [number, number]];
   /** Epoch ms of the GPS fix. */
   fixedAt: number;
 }
-export const LIVE_TIMEOUT_MS = 1500;
+export const LIVE_TIMEOUT_MS = 6000;
 const BREAK_AFTER = 4, BREAK_MS = 60_000, UNKNOWN_ROUTE_MS = 6 * 3600e3;
-const base = () => process.env.BMTC_API_BASE ?? 'https://bmtcmobileapistaging.amnex.com/WebAPI';
+const base = () => process.env.BMTC_API_BASE ?? 'https://bmtcmobileapi.karnataka.gov.in/WebAPI';
 export const liveEnabled = () => process.env.BMTC_LIVE !== 'off';
 
 let failures = 0, openUntil = 0;
@@ -55,10 +57,12 @@ export function normaliseVehicle(v: any, now: number): LiveVehicle | null {
 export function parseRoute(json: any, now: number): LiveVehicle[] {
   const best = new Map<string, LiveVehicle>();
   for (const dir of [json?.up, json?.down]) {
+    const stops = Array.isArray(dir?.data) ? dir.data : [], end = (s: any): [number, number] | null => (inCity(Number(s?.centerlat), Number(s?.centerlong)) ? [Number(s.centerlong), Number(s.centerlat)] : null);
+    const first = end(stops[0]), last = end(stops[stops.length - 1]), ends = first && last ? { ends: [first, last] as LiveVehicle['ends'] } : {};
     const lists = [dir?.mapData, ...(Array.isArray(dir?.data) ? dir.data.map((s: any) => s?.vehicleDetails) : [])];
     for (const list of lists) if (Array.isArray(list)) for (const raw of list) {
       const v = normaliseVehicle(raw, now), old = v && best.get(v.vehicleId);
-      if (v && (!old || v.fixedAt > old.fixedAt)) best.set(v.vehicleId, v);
+      if (v && (!old || v.fixedAt > old.fixedAt)) best.set(v.vehicleId, { ...v, ...ends });
     }
   }
   return [...best.values()];
