@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { BBox, BusesResponse } from '../gtfs/types';
+import { API } from './base';
 import { localRadar } from './data';
 
 export interface RadarState { data: BusesResponse | null; /** performance.now() at the moment the data describes */ at: number; offline: boolean }
@@ -22,7 +23,7 @@ export function useRadar(bbox: BBox | null, routes: string[], busId: string | nu
       last = Date.now();
       const q = new URLSearchParams(); if (box) q.set('bbox', box); if (routes.length) q.set('routes', routes.join(',')); if (busId) q.set('bus', busId);
       try {
-        const res = await fetch(`/api/buses?${q}`, { signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(6000)]) });
+        const res = await fetch(`${API}?${q}`, { signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(6000)]) });
         if (!res.ok) throw new Error(String(res.status));
         const data = await res.json() as BusesResponse;
         // Date + Age tell us the server's clock even through the CDN, so a phone with the wrong time still works.

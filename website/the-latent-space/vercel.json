@@ -1,8 +1,50 @@
 {
+  "functions": {
+    "api/busradar.js": {
+      "maxDuration": 10,
+      "includeFiles": "public/products/busradar-blr/data/**"
+    }
+  },
+  "headers": [
+    {
+      "source": "/products/busradar-blr/data/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/products/busradar-blr/_next/static/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
   "rewrites": [
-    { "source": "/products/sunpointer", "destination": "/products/sunpointer/index.html" },
-    { "source": "/products/home-sunlight", "destination": "/products/home-sunlight/index.html" },
-    { "source": "/products/shady-seat", "destination": "/products/shady-seat/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/products/busradar-blr",
+      "destination": "/products/busradar-blr/index.html"
+    },
+    {
+      "source": "/products/sunpointer",
+      "destination": "/products/sunpointer/index.html"
+    },
+    {
+      "source": "/products/home-sunlight",
+      "destination": "/products/home-sunlight/index.html"
+    },
+    {
+      "source": "/products/shady-seat",
+      "destination": "/products/shady-seat/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

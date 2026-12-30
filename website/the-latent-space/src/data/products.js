@@ -95,4 +95,18 @@ export const PRODUCTS = [
     model: "Solar geometry · OpenStreetMap roads",
     privacy: "No account · no tracking",
   },
+  {
+    id: "busradar-blr",
+    number: "PRODUCT 009",
+    title: "BusRadar BLR",
+    category: "CITY TOOL · BENGALURU BUSES",
+    description: "Watch BMTC buses move across Bengaluru, find which bus to take, and follow it to your stop. Unofficial, and always clear about what is live and what is estimated.",
+    status: "Live now",
+    route: "/products/busradar-blr",
+    standalone: true,
+    icon: "◎",
+    artLabel: "STOP → BUS → DESTINATION",
+    model: "GPS, forecast and timetable",
+    privacy: "No account · no tracking",
+  },
 ];

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { API, BASE } from '@/lib/client/base';
 import { loadInfo, loadPattern, loadSearch } from '@/lib/client/data';
 import { shareAtDist } from '@/lib/geo/snapAndInterpolate';
 import type { BusesResponse, BusSource } from '@/lib/gtfs/types';
@@ -27,7 +28,7 @@ async function nextBus(j: Journey, radar: BusesResponse | null): Promise<Arrival
 }
 async function rank(js: Journey[]): Promise<RankedJourney[]> {
   const nos = [...new Set(js.map(j => j.legs[0].routeNo))].slice(0, 6); let radar: BusesResponse | null = null;
-  try { const r = await fetch(`/api/buses?routes=${encodeURIComponent(nos.join(','))}`, { signal: AbortSignal.timeout(5000) }); if (r.ok) radar = await r.json(); } catch { /* the timetable still answers below */ }
+  try { const r = await fetch(`${API}?routes=${encodeURIComponent(nos.join(','))}`, { signal: AbortSignal.timeout(5000) }); if (r.ok) radar = await r.json(); } catch { /* the timetable still answers below */ }
   const out = await Promise.all(js.map(async j => {
     const next = await nextBus(j, radar).catch(() => null), later = j.legs.slice(1).reduce((n, l) => n + Math.min(45, l.headwayMins / 2) + l.rideMins, 0) + (j.legs.length > 1 ? 3 + j.changeWalkMins : 0);
     return { ...j, next, total: next ? next.inMins + j.legs[0].rideMins + later + j.walkFromMins : j.totalMins };
@@ -82,10 +83,13 @@ export default function RouteSearch({ nearest, from, to, onEnds, chosen, onChoos
   const clear = () => { setOpen(false); setList(null); setState('idle'); onChoose(null); onEnds(null, null); };
 
   if (!expanded) return (
-    <button onClick={() => setOpen(true)} className="card flex min-h-13 w-full items-center gap-3 px-4 text-left text-[17px]">
+    <div className="flex gap-2">
+    {BASE && <a href="/products" aria-label="Back to The Latent Space products" className="card grid size-13 shrink-0 place-items-center"><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg></a>}
+    <button onClick={() => setOpen(true)} className="card flex min-h-13 min-w-0 flex-1 items-center gap-3 px-4 text-left text-[17px]">
       <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
       <span className="text-soft">Where do you want to go?</span>
     </button>
+    </div>
   );
   if (chosen) return (
     <div className="card flex items-center gap-2 py-2 pl-4 pr-1.5">

@@ -61,7 +61,7 @@ export default function Home() {
     setSelected(id); if (!id) setLinkRoute(null);
     history.replaceState(null, '', location.pathname);
   }, []);
-  useEffect(() => { if (selected && kept?.id === selected) history.replaceState(null, '', `/?bus=${encodeURIComponent(selected)}&route=${encodeURIComponent(kept.routeNo)}`); }, [selected, kept]);
+  useEffect(() => { if (selected && kept?.id === selected) history.replaceState(null, '', `${location.pathname}?bus=${encodeURIComponent(selected)}&route=${encodeURIComponent(kept.routeNo)}`); }, [selected, kept]);
 
   // What the map highlights: a followed bus first, then a chosen journey, then the nearest stops.
   const at = useCallback((i: number) => ({ lng: stops!.stops[i][2] / 1e5, lat: stops!.stops[i][1] / 1e5, name: stopNames(i) }), [stops, stopNames]);

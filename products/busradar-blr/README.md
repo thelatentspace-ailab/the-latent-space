@@ -14,7 +14,17 @@ npm test
 
 The timetable index is already in `public/data`, so this works straight away.
 
-## Deploy to Vercel
+## Inside the TLS website
+
+The live copy opens at `/products/busradar-blr` on the main site, on the same Vercel project. After changing anything here, run:
+
+```bash
+npm run embed      # rebuilds the page and the function into website/the-latent-space
+```
+
+That writes `public/products/busradar-blr/` and `api/busradar.js`. Commit both. Redis environment variables go on the website's Vercel project.
+
+## Or deploy it on its own
 
 1. **Add New > Project**, and import this repository.
 2. Set **Root Directory** to `products/busradar-blr`. Vercel detects Next.js.

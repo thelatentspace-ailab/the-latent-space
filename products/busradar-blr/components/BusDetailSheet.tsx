@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { BASE } from '@/lib/client/base';
 import { loadPattern } from '@/lib/client/data';
 import { nextStopIndex, shareAtDist, type Pattern } from '@/lib/geo/snapAndInterpolate';
 import type { RadarBus } from '@/lib/gtfs/types';
@@ -18,7 +19,7 @@ export default function BusDetailSheet({ bus, at, ended, stopNames, onClose, onS
   const along = bus.distM + bus.speedMps * Math.min(75, Math.max(0, (performance.now() - at) / 1000)), trip = bus.id.match(/^t\d+-(\d+)$/), dur = p ? (trip ? p.trips[+trip[1] * 3 + 1] : p.trips[1]) : 0;
   const next = p ? nextStopIndex(p, along) : 0, share = p ? shareAtDist(p, along) : 0, etaTo = (i: number) => (p ? Math.max(0, (p.curve[i] / 1e5 - share) * dur / 60) : 0), eta = p ? etaTo(next) : bus.etaMins;
   const share_ = async () => {
-    const url = `${location.origin}/?bus=${encodeURIComponent(bus.id)}&route=${encodeURIComponent(bus.routeNo)}`;
+    const url = `${location.origin}${BASE || '/'}?bus=${encodeURIComponent(bus.id)}&route=${encodeURIComponent(bus.routeNo)}`;
     try { await navigator.clipboard.writeText(url); setShared('Link copied'); } catch { if (navigator.share) { try { await navigator.share({ url }); } catch { /* closed */ } } else setShared(url); }
     setTimeout(() => setShared(''), 2500);
   };

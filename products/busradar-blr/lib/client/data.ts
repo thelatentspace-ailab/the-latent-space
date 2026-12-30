@@ -2,12 +2,13 @@ import { boxesMeet, inBox, makePattern, type Pattern } from '../geo/snapAndInter
 import type { BBox, BusesResponse, GraphFile, PatternRow, RadarBus, RouteRow, ShapesIndex, StopsFile } from '../gtfs/types';
 import { buildGraph, buildPlaces, type Graph, type NamedPlace } from '../routing/routeFinder';
 import { busFromClock, runningTrips } from '../schedule';
+import { BASE } from './base';
 
 /** Static files are fetched once and shared. A failed fetch is forgotten, so the next call tries again. */
 const files = new Map<string, Promise<unknown>>();
 function file<T>(name: string): Promise<T> {
   let p = files.get(name) as Promise<T> | undefined;
-  if (!p) { p = fetch(`/data/${name}`).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<T>; }); files.set(name, p); p.catch(() => files.delete(name)); }
+  if (!p) { p = fetch(`${BASE}/data/${name}`).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<T>; }); files.set(name, p); p.catch(() => files.delete(name)); }
   return p;
 }
 export const loadStops = () => file<StopsFile>('stops.json');
