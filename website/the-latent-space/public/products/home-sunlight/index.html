@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Home Sunlight Check: how much sun does a room really get?</title>
-<meta name="description" content="Trace the sky you can see from a window and get hours of direct sun for every month, before you rent, buy or place a plant.">
+<meta name="description" content="Point your phone at a window to see when the sun comes in, when it is strongest, and how that changes every month.">
 <meta name="theme-color" content="#e8eef1">
 <link rel="canonical" href="https://thelatentspace.dev/products/home-sunlight">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -13,7 +13,8 @@
 <meta property="og:description" content="Find out how much direct sun a room gets in every month of the year, from one visit.">
 <meta property="og:url" content="https://thelatentspace.dev/products/home-sunlight">
 <!-- Home Sunlight Check by The Latent Space. One file, no backend, no tracking. The camera picture is only
-     shown on screen: it is never recorded or sent. The only network call is the optional city search. -->
+     read on this phone to find the window: it is never recorded or sent. City search and sunlight records come from
+     Open-Meteo, using a location rounded to about 1 km. -->
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -48,7 +49,8 @@ section.block{border-top:1px solid var(--line);padding:24px 0 4px;margin-top:24p
 
 /* Trace: camera behind, drawing on top */
 #trace{position:fixed;inset:0;background:linear-gradient(#5b9fd3,#cfe6f4 49.8%,#75857a 50%,#59685f);color:#fff;z-index:10;overflow:hidden;-webkit-user-select:none;user-select:none}
-#trace video,#trace canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#trace video,#trace canvas{position:absolute;inset:0;width:100%;height:100%}
+#trace.cam{background:#0a1820}#trace:not(.cam) video{display:none}
 #trace .bar{position:absolute;left:0;right:0;padding:12px 16px;z-index:2;background:rgba(10,24,32,.78)}
 #trace .bar.up{top:0;padding-top:calc(10px + env(safe-area-inset-top));display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
 #trace .bar.up p{font-size:16px;font-weight:600;line-height:1.35;max-width:30ch}
@@ -58,6 +60,25 @@ section.block{border-top:1px solid var(--line);padding:24px 0 4px;margin-top:24p
 #trace .bar.down button:disabled{opacity:.4}
 #trace #mark{background:#ffd23f;color:#17262f;box-shadow:none;font-size:18px}
 #trace #align{grid-column:1/-1;min-height:40px;box-shadow:none;font-size:14.5px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+
+#trace .sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;max-height:64dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--wall);color:var(--ink);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));-webkit-user-select:text;user-select:text;animation:up .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.pair .btn{font-size:16px;min-height:52px;padding:0 8px}
+
+/* The day card: shown over the camera, then moved into the report */
+.months{display:flex;gap:6px;overflow-x:auto;margin:0 -18px 14px;padding:2px 18px 4px;scrollbar-width:none}
+.months button{flex:none;min-height:44px;padding:0 15px;border-radius:99px;font-weight:600;font-size:15px;box-shadow:inset 0 0 0 1.5px #a9b8c0}
+.months button[aria-pressed=true]{background:var(--deep);color:#fff;box-shadow:none}
+#day .when{font-size:clamp(25px,7.4vw,32px);font-weight:700;letter-spacing:-.025em;line-height:1.14;text-wrap:balance}
+#day .peak{font-size:17.5px;margin-top:6px}
+#day svg{display:block;width:100%;margin-top:12px;touch-action:pan-y;overflow:visible}
+#read{min-height:23px;font-size:14.5px;color:var(--soft);margin-top:2px}
+#day ul{padding-left:19px;margin-top:8px;font-size:15.5px}#day li{margin:4px 0}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:9px 0;min-height:58px;font-weight:600}
+.set:first-of-type{margin-top:16px}
+.step{display:flex;align-items:center;gap:4px}.step b{min-width:74px;text-align:center;font-variant-numeric:tabular-nums}
+.step button{width:44px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 1.5px #a9b8c0;font-size:23px;line-height:1}
+select{height:44px;border-radius:12px;border:1.5px solid #a9b8c0;background:#fff;padding:0 10px;max-width:210px;font-weight:600}
 
 /* Report */
 .answer{margin:8px 0 4px}
@@ -108,30 +129,45 @@ dialog legend,dialog label.l{font-weight:650;font-size:15.5px;display:flex;justi
   <div class="top"><a href="/products">← The Latent Space</a></div>
   <div class="room" aria-hidden="true"><div class="win"></div><div class="disc" style="z-index:1"></div><div class="beam"></div></div>
   <h1>How much sun does this room really get?</h1>
-  <p class="soft" style="margin:14px 0 22px">Stand where the light matters: the bed, the desk, the plant shelf. Trace the sky you can see through the window, and get direct sun for every month of the year.</p>
-  <button class="btn" id="goTrace">Trace my window</button>
+  <p class="soft" style="margin:14px 0 22px">Point your phone at a window. It finds the window, then tells you when the sun comes in today, when it peaks, and how that changes month by month.</p>
+  <button class="btn" id="goTrace">Scan my window</button>
   <button class="btn alt" id="goDescribe" style="margin-top:10px">Describe it instead</button>
-  <p class="soft" style="font-size:14.5px;margin-top:14px">Uses your camera, compass and location. The camera picture stays on your phone and is never saved.</p>
+  <p class="soft" style="font-size:14.5px;margin-top:14px">Uses your camera, compass and location. The camera picture stays on your phone and is never saved. Your location, rounded to about 1 km, is sent to Open-Meteo for cloud data.</p>
   <section class="block" id="savedStart" hidden><h2>Your saved spots</h2><div data-saved></div></section>
 </main>
 
 <div id="trace" hidden>
   <video id="cam" playsinline muted autoplay></video><canvas id="ink"></canvas>
   <div class="bar up"><p id="say" aria-live="polite"></p><button id="traceClose">Close</button></div>
-  <div class="bar down">
+  <div class="bar down" id="handBar" hidden>
     <button id="align" hidden>Path looks off? Aim the cross at the real sun and tap here</button>
     <button id="undo" disabled>Undo</button><button id="mark" disabled>Mark</button><button id="finish" disabled>Finish</button>
   </div>
+  <div class="bar down" id="scanBar" style="grid-template-columns:1fr 1fr"><button id="byHand">Mark by hand</button><button id="useIt" disabled>Use this window</button></div>
+  <div class="sheet" id="sheet" hidden><div id="sheetDay"></div><div class="pair"><button class="btn" id="toReport">Full report</button><button class="btn alt" id="rescan">Scan again</button></div></div>
 </div>
+
+<div hidden><div id="day">
+  <div class="months" id="months" role="group" aria-label="Choose today or a month"></div>
+  <p class="when" id="dWhen"></p><p class="peak" id="dPeak"></p>
+  <svg id="curve" viewBox="0 0 340 128" role="img"></svg><p id="read" aria-live="polite"></p>
+  <ul id="dNotes"></ul>
+  <div class="set"><span id="lf">Your floor</span><div class="step" role="group" aria-labelledby="lf"><button id="fDn" aria-label="One floor down">−</button><b id="fOut" aria-live="polite"></b><button id="fUp" aria-label="One floor up">+</button></div></div>
+  <div class="set"><label for="nb">Opposite</label><select id="nb"><option value="0">Nothing tall</option><option value="2">Houses, 2 floors</option><option value="4">Building, 4 floors</option><option value="8">Building, 8 floors</option><option value="15">Tower, 15 floors</option><option value="25">Tower, 25 floors</option></select></div>
+  <div class="set" id="gapRow"><label for="gap">How far away</label><select id="gap"><option value="6">Narrow lane, 6 m</option><option value="12">Street, 12 m</option><option value="25">Wide road, 25 m</option><option value="60">Far off, 60 m</option></select></div>
+  <div class="set"><label for="top">Above the window</label><select id="top"><option value="0">Nothing</option><option value="0.45">Small ledge</option><option value="1.2">Balcony</option></select></div>
+</div></div>
 
 <main class="wrap" id="report" hidden>
   <div class="top"><a href="/products/home-sunlight" id="again">← Check another spot</a><button class="link" id="placeBtn"></button></div>
-  <p class="soft" id="rName" style="margin-top:8px"></p>
+  <p class="soft" id="rName" style="margin:8px 0 14px"></p>
+  <div id="reportDay"></div>
+  <section class="block"><h2>Across the year</h2>
   <div class="answer"><strong><span id="rHours"></span><small>hours a day</small></strong></div>
   <div class="suns" id="rSuns"></div>
-  <ul class="facts" id="rFacts"></ul>
+  <ul class="facts" id="rFacts"></ul></section>
 
-  <section class="block"><h2>When the sun comes in</h2>
+  <section class="block"><h2>Every month at a glance</h2>
     <div class="key"><i style="background:var(--sun)"></i>Direct sun <i style="background:#dbe3e7;margin-left:10px"></i>None <span style="margin-left:auto">Hours a day</span></div>
     <div class="grid" id="chart"></div><p id="tip" aria-live="polite">Tap a month for its times.</p>
   </section>
@@ -146,7 +182,7 @@ dialog legend,dialog label.l{font-weight:650;font-size:15.5px;display:flex;justi
     <div data-saved style="margin-top:18px"></div>
     <p class="soft" style="font-size:14px;margin-top:14px">A shared link includes the location to about 1 km.</p>
   </section>
-  <section class="block"><p class="soft" style="font-size:14.5px">These are clear-sky hours for the exact spot you traced from. Cloudy days get less, and a metre closer to the window can get much more.</p></section>
+  <section class="block"><p class="soft" style="font-size:14.5px" id="basis"></p></section>
 </main>
 
 <dialog id="descDlg" aria-labelledby="dT"><form method="dialog" id="descForm">
@@ -154,7 +190,6 @@ dialog legend,dialog label.l{font-weight:650;font-size:15.5px;display:flex;justi
   <fieldset><label class="l" for="face"><span>Looking out, you face</span><span id="faceOut"></span></label><input type="range" id="face" min="0" max="345" step="15" value="90"></fieldset>
   <fieldset><legend>Where is your spot?</legend><div class="opts"><label><input type="radio" name="d" value="0.35">At the window</label><label><input type="radio" name="d" value="1" checked>1 metre in</label><label><input type="radio" name="d" value="2.5">Middle of room</label></div></fieldset>
   <fieldset><legend>Window size</legend><div class="opts"><label><input type="radio" name="w" value="0.7,0.9,1.9">Small</label><label><input type="radio" name="w" value="1.4,0.9,2.1" checked>Normal</label><label><input type="radio" name="w" value="2.6,0.1,2.2">Balcony door</label></div></fieldset>
-  <fieldset><legend>What's outside?</legend><div class="opts"><label><input type="radio" name="o" value="4" checked>Open view</label><label><input type="radio" name="o" value="22">Trees or low roofs</label><label><input type="radio" name="o" value="48">Building close by</label></div></fieldset>
   <button class="btn" style="margin-top:20px" value="ok">Show my sunlight</button><button class="link" style="width:100%;justify-content:center" value="no" formnovalidate>Cancel</button>
 </form></dialog>
 <dialog id="placeDlg" aria-labelledby="pT">
@@ -239,6 +274,11 @@ const azAlt = v => [mod360(Math.atan2(v[0], v[1]) / RAD), Math.asin(clamp(v[2], 
 
 /* A report is a place plus one or more "openings": outlines of visible sky, as [azimuth, altitude] points. */
 let R = { loc: null, open: [], turn: 0, name: "" };
+/* open[i] = { k: "w", p, n } for a window found by the camera or described: p is its outline, n the way it faces;
+          or { k: "t", p } for a patch of sky traced by hand, which already has everything outside cut out of it. */
+const FLOOR_M = 3.1, WINDOW_M = 1.3;                                 // typical storey, and height of the glass
+let site = { f: 1, nb: 2, gap: 12, top: 0 };                         // your floor, floors opposite, metres away, depth of ledge above
+try { const v = JSON.parse(localStorage.getItem("homesun.site")); if (v && [v.f, v.nb, v.gap, v.top].every(Number.isFinite)) site = v; } catch (e) { /* defaults */ }
 
 /* ======================================================================
    MATHS: is the sun inside the traced outline?
@@ -289,10 +329,58 @@ function sunSamples(loc) {
   }
   return samples;
 }
+/* ======================================================================
+   HOW STRONG: direct sunlight landing on the window, in W/m2.
+     sun's strength x angle it meets the glass x share of the glass not in shadow
+   Height matters through the building opposite: from the 8th floor you look over a
+   4-storey block, from the ground floor it hides everything below about 45 degrees.
+   ====================================================================== */
+function clearSun(alt) { if (alt <= 0) return 0; const air = 1 / (Math.sin(alt * RAD) + .50572 * (alt + 6.07995) ** -1.6364); return 1353 * .7 ** (air ** .678); }
+function litShare(az, alt, n) {                                      // 0..1 of a vertical window facing n
+  const side = Math.cos((az - n) * RAD); if (side <= .02 || alt <= 0) return 0;
+  const eye = site.f * FLOOR_M + 1.5, rise = site.nb ? site.nb * FLOOR_M + 1 - eye : -1;      // roofline above your eyes
+  if (rise > 0 && Math.tan(alt * RAD) < rise / site.gap * side) return 0;                      // a long block facing you
+  if (!site.top) return 1;
+  return clamp(1 - site.top * (Math.tan(alt * RAD) / side) / WINDOW_M, 0, 1);                  // shadow creeping down the glass
+}
+/* Fraction of the sun that gets through at (az, alt), and the glass-angle factor, for one opening. */
+function through(o, az, alt) {
+  const a = az - R.turn;
+  if (o.k === "t") return o.test(aim(a, alt)) ? Math.max(.15, Math.cos((a - o.n) * RAD) * Math.cos(alt * RAD)) : 0;
+  return litShare(a, alt, o.n) * Math.max(0, Math.cos((a - o.n) * RAD) * Math.cos(alt * RAD));
+}
+const ready = () => R.open.map(o => ({ ...o, test: flatten(o.p), n: o.n ?? azAlt(unit(o.p.reduce((s, p) => aim(...p).map((x, i) => x + s[i]), [0, 0, 0])))[0] }));
+const MIN_W = 25;                                                    // fainter than this isn't worth calling sun
+
+/* ---------- Real sunlight for this place: today's forecast, and last year's hourly record by month ---------- */
+let sky = { key: "", today: null, months: null };
+async function loadSky() {
+  const lat = R.loc.lat.toFixed(2), lng = R.loc.lng.toFixed(2), key = lat + "," + lng; if (sky.key === key) return;
+  const mine = sky = { key, today: null, months: null }, again = () => { if (sky === mine) drawDay(); };
+  getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=direct_normal_irradiance_instant&past_days=1&forecast_days=2&timeformat=unixtime`)
+    .then(j => { mine.today = { t: j.hourly.time, v: j.hourly.direct_normal_irradiance_instant }; again(); }).catch(() => {});
+  try { const c = JSON.parse(localStorage.getItem("homesun.sky." + key)); if (c && c.length === 12 && c.every(m => m.length === 24)) { mine.months = c; return again(); } } catch (e) { /* fetch it */ }
+  const end = new Date(Date.now() - 7 * DAY), day = d => d.toISOString().slice(0, 10);
+  getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${day(new Date(+end - 364 * DAY))}&end_date=${day(end)}&hourly=direct_normal_irradiance&timeformat=unixtime`).then(j => {
+    const sum = Array.from({ length: 12 }, () => new Float64Array(24)), n = Array.from({ length: 12 }, () => new Uint16Array(24));
+    j.hourly.time.forEach((t, i) => { const v = j.hourly.direct_normal_irradiance[i]; if (v === null) return; const d = new Date(t * 1000); sum[d.getUTCMonth()][d.getUTCHours()] += v; n[d.getUTCMonth()][d.getUTCHours()]++; });
+    mine.months = sum.map((m, i) => Array.from(m, (v, h) => Math.round(n[i][h] ? v / n[i][h] : 0)));   // by UTC hour; each value averages the hour before it
+    try { localStorage.setItem("homesun.sky." + key, JSON.stringify(mine.months)); } catch (e) { /* private mode */ } again();
+  }).catch(() => {});
+}
+/* The sun's usual (or forecast) strength at a moment, clouds included; null when we only know the clear-sky figure. */
+function realSun(ms, month) {
+  if (month === null) {
+    const d = sky.today; if (!d) return null; const i = d.t.findIndex(v => v * 1000 > ms) - 1; if (i < 0 || d.v[i] === null || d.v[i + 1] === null) return null;
+    return mix(d.v[i], d.v[i + 1], (ms / 1000 - d.t[i]) / (d.t[i + 1] - d.t[i]));
+  }
+  if (!sky.months) return null; const x = ((ms / 36e5 + .5) % 24 + 24) % 24, h = Math.floor(x); return mix(sky.months[month][h], sky.months[month][(h + 1) % 24], x - h);
+}
+
 const LO = 5, HI = 20;                                              // chart shows 5 AM to 8 PM in half hours
 function analyse(r) {
-  const tests = r.open.map(flatten), slots = Array.from({ length: 12 }, () => new Float32Array(288));
-  for (const [m, k, az, alt] of sunSamples(r.loc)) { const v = aim(az - r.turn, alt); if (tests.some(t => t(v))) slots[m][k] += 1 / 3; }
+  const opens = ready(), slots = Array.from({ length: 12 }, () => new Float32Array(288));
+  for (const [m, k, az, alt] of sunSamples(r.loc)) { const s = clearSun(alt); if (opens.some(o => s * through(o, az, alt) > MIN_W)) slots[m][k] += 1 / 3; }
   const sum = (a, from = 0, to = 288) => { let s = 0; for (let k = from; k < to; k++) s += a[k]; return s / 12; };
   const hours = slots.map(a => sum(a)), avg = hours.reduce((a, b) => a + b) / 12;
   return { slots, hours, avg, part: (a, b) => slots.reduce((s, x) => s + sum(x, a * 12, b * 12), 0) / 12, sum };
@@ -300,7 +388,7 @@ function analyse(r) {
 const LEVELS = [[.4, 0, "Almost no direct sun"], [1.5, 1, "A little sun"], [3, 2, "Some sun"], [4.5, 3, "Good sun"], [6, 4, "Bright"], [99, 5, "Full sun"]];
 const level = avg => LEVELS.find(l => avg < l[0]);
 const fmtH = h => h < .05 ? "0" : h < 9.95 ? h.toFixed(1).replace(/\.0$/, "") : String(Math.round(h));
-const clockAt = k => { const m = Math.round(k * 5) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const clockAt = k => { const m = Math.round(k * 5) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`.replace(" ", "\u00a0"); };
 function spans(a) { const out = []; let s = -1; for (let k = 0; k <= 288; k++) { const on = k < 288 && a[k] > .5; if (on && s < 0) s = k; if (!on && s >= 0) { if (k - s > 1) out.push(`${clockAt(s)} to ${clockAt(k)}`); s = -1; } } return out; }
 
 /* ======================================================================
@@ -317,7 +405,7 @@ function render() {
   $("rSuns").replaceChildren(...[1,2,3,4,5].map(i => el("i", { className: i <= lv[1] ? "on" : "" })), el("span", { textContent: lv[2] }));
   $("rSuns").setAttribute("aria-label", `${lv[1]} out of 5: ${lv[2]}`);
   const am = A.part(0, 11), noon = A.part(11, 14), pm = A.part(14, 24), facts = [];
-  if (A.avg < .05) facts.push("The sun never crosses the sky you traced. You'll have daylight here, but no direct sun.");
+  if (A.avg < .05) facts.push("The sun never shines through this window. You'll have daylight here, but no direct sun.");
   else {
     facts.push(max - min < .5 ? "About the same all year." : `Most in ${LONG[hi]} (${fmtH(max)} h), least in ${LONG[lo]} (${fmtH(min)} h).`);
     const top = Math.max(am, noon, pm); facts.push(top / A.avg < .55 ? "Spread through the day." : top === am ? "Mostly morning sun, which is the gentle kind." : top === noon ? "Mostly midday sun." : "Mostly afternoon sun.");
@@ -341,22 +429,84 @@ function render() {
     c.push(el("span", { textContent: MONTHS[m] }), cells, el("span", { className: "val", textContent: fmtH(h) }));
   });
   $("chart").replaceChildren(...c); $("tip").textContent = "Tap a month for its times.";
-  $("turn").value = R.turn; turnText(); drawSaved();
+  $("basis").textContent = R.open.some(o => o.k === "w") ? "The yearly figures are for sun coming through the window on clear days. Trees, grills and anything we don't know about can cut it down." : "The yearly figures are clear-day hours for the exact spot you traced from. A metre closer to the window can get much more.";
+  $("turn").value = R.turn; turnText(); drawSaved(); $("reportDay").append($("day")); drawDay();
 }
 function axis() { const a = el("div", { className: "axis" }); [6, 9, 12, 15, 18].forEach(h => { const s = el("span", { textContent: h === 12 ? "Noon" : `${h % 12} ${h < 12 ? "AM" : "PM"}` }); s.style.left = (h - LO) / (HI - LO) * 100 + "%"; a.append(s); }); return a; }
-const facing = () => azAlt(unit(R.open.flat().reduce((s, p) => { const v = aim(p[0] + R.turn, p[1]); return s.map((x, i) => x + v[i]); }, [0, 0, 0])))[0];
-const turnText = () => { const f = facing(); $("turnOut").textContent = `The sky you see is to the ${dirName(f)} (${Math.round(f) % 360}°)${R.turn ? `, turned ${Math.abs(R.turn)}° ${R.turn > 0 ? "right" : "left"}` : ""}`; };
+const facing = () => azAlt(unit(ready().reduce((s, o) => { const v = aim(o.n + R.turn, 0); return s.map((x, i) => x + v[i]); }, [0, 0, 0])))[0];
+const turnText = () => { const f = facing(); $("turnOut").textContent = `Faces ${dirName(f)} (${Math.round(f) % 360}°)${R.turn ? `, turned ${Math.abs(R.turn)}° ${R.turn > 0 ? "right" : "left"}` : ""}`; };
 $("turn").oninput = e => { R.turn = +e.target.value; render(); };
+/* ======================================================================
+   DAY CARD: today, or a typical day in a chosen month
+   ====================================================================== */
+let picked = null;                                                   // null = today, 0..11 = month
+const WORDS = [[110, "faint"], [280, "gentle"], [520, "strong"], [1e9, "very strong"]], word = w => WORDS.find(x => w < x[0])[1];
+function dayCurve(month) {
+  const now = new Date(), tz = R.loc.tz, off = tzOffset(+now, tz) * 6e4, noon = month === null ? +now : Date.UTC(now.getFullYear(), month, 16, 12) - off;
+  const mid = Math.floor((noon + off) / DAY) * DAY - tzOffset(noon, tz) * 6e4, opens = ready(), clear = new Float32Array(288), real = new Float32Array(288), spot = new Float32Array(288); let known = false;
+  for (let k = 0; k < 288; k++) {
+    const ms = mid + k * 3e5, s = SunCalc.getPosition(new Date(ms), R.loc.lat, R.loc.lng), base = clearSun(s.altitude); if (!base) continue;
+    const t = Math.max(0, ...opens.map(o => through(o, s.azimuth, s.altitude))), a = realSun(ms, month); if (a !== null) known = true;
+    clear[k] = base * t; real[k] = (a === null ? base : Math.min(a, base * 1.15)) * t; if (t && opens.some(o => o.test(aim(s.azimuth - R.turn, s.altitude)))) spot[k] = 1;
+  }
+  return { clear, real, spot, known, now: month === null ? (+now - mid) / 3e5 : null };
+}
+const spansOver = (a, min) => { const out = []; let s = -1; for (let k = 0; k <= 288; k++) { const on = k < 288 && a[k] > min; if (on && s < 0) s = k; if (!on && s >= 0) { if (k - s > 1) out.push([s, k]); s = -1; } } return out; };
+const peakOf = a => a.reduce((b, v, i) => (v > a[b] ? i : b), 0), span = ([a, b]) => `${clockAt(a)} to ${clockAt(b)}`;
+const svgEl = (t, a, x) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in a) e.setAttribute(k, a[k]); if (x) e.textContent = x; return e; };
+function drawDay() {
+  if (!R.loc || !R.open.length) return; loadSky();
+  const c = dayCurve(picked), on = spansOver(c.clear, MIN_W), today = picked === null, name = today ? "today" : `in ${LONG[picked]}`, notes = [];
+  $("months").replaceChildren(...["Today", ...MONTHS].map((m, i) => el("button", { type: "button", textContent: m, ariaPressed: String(picked === (i ? i - 1 : null)), onclick: () => { picked = i ? i - 1 : null; drawDay(); setArcs(); } })));
+  const cloudy = c.known && Math.max(...c.real) < MIN_W, best = peakOf(cloudy || !c.known ? c.clear : c.real), top = c.real[best];
+  if (!on.length) {
+    $("dWhen").textContent = `No direct sun ${name}`; $("dPeak").textContent = "";
+    const months = MONTHS.filter((_, m) => m !== picked && spansOver(dayCurve(m).clear, MIN_W).length); notes.push(months.length ? `This window does get sun in ${months.length > 6 ? `${months.length} other months` : months.join(", ")}.` : "The sun never lines up with this window, so it only gets soft daylight.");
+  } else {
+    $("dWhen").textContent = `Sun comes in ${on.map(span).join(", and ")}`;
+    $("dPeak").replaceChildren("Strongest at ", el("b", { textContent: clockAt(best) }), cloudy ? ", but cloud should hide it" : `, ${word(top)} (${Math.round(top / 10) * 10} W/m²)`);
+    if (c.now !== null) {
+      const cur = on.find(s => c.now >= s[0] && c.now < s[1]), nxt = on.find(s => s[0] > c.now);
+      notes.push(cur ? `The sun is on this window now, for another ${dur((cur[1] - c.now) * 5)}.` : nxt ? `The next sun is in ${dur((nxt[0] - c.now) * 5)}.` : "The sun has finished with this window for today.");
+    }
+    const ideal = c.clear.reduce((a, b) => a + b), got = c.real.reduce((a, b) => a + b); if (c.known) { const p = Math.round(got / ideal * 100); if (p < 85) notes.push(today ? `Cloud is forecast to take about ${100 - p}% of it.` : `Cloud usually takes about ${100 - p}% of it, going by last year.`); }
+    const s = spansOver(c.spot, .5); if (R.open.some(o => o.k === "w") && s.length) notes.push(`It reaches where you were standing ${s.map(span).join(", and ")}.`);
+  }
+  const eye = site.f * FLOOR_M + 1.5, rise = site.nb * FLOOR_M + 1 - eye; if (R.open.some(o => o.k === "w") && site.nb) notes.push(rise > 0 ? `From this floor, the building opposite hides the sun below ${Math.round(Math.atan(rise / site.gap) / RAD)}°.` : "You're above the building opposite, so it doesn't block the sun.");
+  $("dNotes").replaceChildren(...notes.map(t => el("li", { textContent: t.replace(/(\d) (h|min)\b/g, "$1\u00a0$2").replace(/h (?=\d)/g, "h\u00a0") })));
+
+  // Curve: strength through the day. Fixed scale, so months can be compared by eye.
+  const X = k => (k / 12 - LO) / (HI - LO) * 340, Y = v => 104 - Math.min(1, v / 800) * 92, area = a => { let d = `M0 104`; for (let k = LO * 12; k <= HI * 12; k += 2) d += `L${X(k).toFixed(1)} ${Y(a[k]).toFixed(1)}`; return d + "L340 104Z"; }, g = [];
+  g.push(svgEl("title", {}, `Sunlight strength through the day ${name}`));
+  for (const v of [250, 500, 750]) g.push(svgEl("line", { x1: 0, x2: 340, y1: Y(v), y2: Y(v), stroke: "#d3dce1" }));
+  if (c.known) g.push(svgEl("path", { d: area(c.clear), fill: "none", stroke: "#8a6a1f", "stroke-width": 1.4, "stroke-dasharray": "3 4" }));
+  g.push(svgEl("path", { d: area(c.real), fill: "#f0a202" }), svgEl("line", { x1: 0, x2: 340, y1: 104, y2: 104, stroke: "#8fa1ab" }));
+  for (const h of [6, 9, 12, 15, 18]) g.push(svgEl("text", { x: X(h * 12), y: 121, "font-size": 11.5, "text-anchor": "middle", fill: "#51646f" }, h === 12 ? "Noon" : `${h % 12} ${h < 12 ? "AM" : "PM"}`));
+  if (on.length && !cloudy) g.push(svgEl("circle", { cx: X(best), cy: Y(top), r: 5, fill: "#17262f", stroke: "#fff", "stroke-width": 2 }));
+  if (c.now !== null && c.now > LO * 12 && c.now < HI * 12) g.push(svgEl("line", { x1: X(c.now), x2: X(c.now), y1: 6, y2: 104, stroke: "#17262f", "stroke-width": 1.5 }), svgEl("text", { x: clamp(X(c.now), 14, 326), y: 4, "font-size": 11, "text-anchor": "middle", fill: "#17262f", "font-weight": 600 }, "Now"));
+  $("curve").replaceChildren(...g); const say = c.known ? "Solid is with usual cloud, dashed is a clear sky." : "Shown for a clear sky."; $("read").textContent = today && c.known ? "Solid is today's forecast, dashed is a clear sky." : say;
+  $("curve").onpointermove = $("curve").onpointerdown = e => { const b = $("curve").getBoundingClientRect(), k = clamp(Math.round((LO + (e.clientX - b.x) / b.width * (HI - LO)) * 12), 0, 287); $("read").textContent = `${clockAt(k)}: ${Math.round(c.real[k] / 10) * 10} W/m²${c.real[k] > MIN_W ? `, ${word(c.real[k])}` : ""}`; };
+
+  $("fOut").textContent = site.f ? `Floor ${site.f}` : "Ground"; $("fDn").disabled = site.f <= 0; $("nb").value = String(site.nb); $("gap").value = String(site.gap); $("top").value = String(site.top); $("gapRow").hidden = !site.nb;
+  document.querySelectorAll("#day .set").forEach(e => { if (!R.open.some(o => o.k === "w")) e.hidden = true; else if (e.id !== "gapRow") e.hidden = false; });
+}
+const dur = m => { m = Math.max(1, Math.round(m)); const h = Math.floor(m / 60), x = m % 60; return h && x ? `${h} h ${x} min` : h ? `${h} h` : `${x} min`; };
+function setSite(k, v) { site[k] = v; try { localStorage.setItem("homesun.site", JSON.stringify(site)); } catch (e) { /* private mode */ } if ($("report").hidden) drawDay(); else render(); }
+$("fDn").onclick = () => setSite("f", Math.max(0, site.f - 1)); $("fUp").onclick = () => setSite("f", Math.min(80, site.f + 1));
+$("nb").onchange = e => setSite("nb", +e.target.value); $("gap").onchange = e => setSite("gap", +e.target.value); $("top").onchange = e => setSite("top", +e.target.value);
+
 function show(id) { $("start").hidden = id !== "start"; $("report").hidden = id !== "report"; $("trace").hidden = id !== "trace"; }
 function openReport() { stopTrace(); show("report"); render(); scrollTo(0, 0); }
 
 /* ---------- Saved spots and sharing ---------- */
-const slim = r => ({ n: r.name, p: [+r.loc.lat.toFixed(2), +r.loc.lng.toFixed(2), r.loc.name, r.loc.tz], o: r.open.map(o => o.map(p => p.map(v => Math.round(v * 10) / 10))), t: r.turn });
+const slim = r => ({ n: r.name, p: [+r.loc.lat.toFixed(2), +r.loc.lng.toFixed(2), r.loc.name, r.loc.tz], o: r.open.map(o => o.p.map(p => p.map(v => Math.round(v * 10) / 10))), k: r.open.map(o => o.k).join(""), m: r.open.map(o => Math.round(o.n ?? 0)), s: [site.f, site.nb, site.gap, site.top], t: r.turn });
 function fatten(s) {                                                // links are untrusted: check everything
   const loc = { lat: s.p[0], lng: s.p[1], name: String(s.p[2] || "Shared place").slice(0, 60), tz: goodTZ(s.p[3]) };
   const ok = okPlace(loc) && Array.isArray(s.o) && s.o.length > 0 && s.o.length <= 12 && s.o.every(o => Array.isArray(o) && o.length >= 3 && o.length <= 80 && o.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
   if (!ok) throw new Error("bad report");
-  return { name: String(s.n || "").slice(0, 40), loc, open: s.o, turn: clamp(Math.round(+s.t) || 0, -60, 60) };
+  if (Array.isArray(s.s) && s.s.length === 4 && s.s.every(Number.isFinite)) site = { f: clamp(Math.round(s.s[0]), 0, 80), nb: clamp(s.s[1], 0, 80), gap: clamp(s.s[2], 2, 500), top: clamp(s.s[3], 0, 5) };
+  const kinds = typeof s.k === "string" ? s.k : "";                  // reports saved before scanning existed are all hand traces
+  return { name: String(s.n || "").slice(0, 40), loc, open: s.o.map((p, i) => (kinds[i] === "w" && Array.isArray(s.m) && Number.isFinite(s.m[i]) ? { k: "w", p, n: mod360(s.m[i]) } : { k: "t", p })), turn: clamp(Math.round(+s.t) || 0, -60, 60) };
 }
 const KEY = "homesun.spots";
 const saved = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
@@ -379,7 +529,7 @@ $("save").onclick = () => {
   R.name = n; const ok = store([...saved().filter(s => s.n !== n), { ...slim(R), avg: A.avg }].slice(-30));
   $("rName").textContent = n; drawSaved(); toast(ok ? "Saved on this device" : "This browser won't let me save");
 };
-$("shareBtn").onclick = () => { R.name = $("spot").value.trim() || R.name; share("Home Sunlight Check", `${R.name || "This spot"}: ${fmtH(A.avg)} hours of direct sun a day (${level(A.avg)[2].toLowerCase()})`, slim(R)); };
+$("shareBtn").onclick = () => { R.name = $("spot").value.trim() || R.name; share("Home Sunlight Check", `${R.name || "This window"}: ${$("dWhen").textContent.replace(/^Sun/, "sun").replace(/^No/, "no")}${/ (today|in )/.test($("dWhen").textContent.slice(-14)) ? "" : picked === null ? " today" : ` in ${LONG[picked]}`}. ${fmtH(A.avg)} h a day over the year.`, slim(R)); };
 
 /* ---------- Place ---------- */
 let afterPlace = null;
@@ -397,13 +547,13 @@ function describe(msg) { stopTrace(); if ($("report").hidden) show("start"); $("
 $("goDescribe").onclick = () => { R = { loc: R.loc, open: [], turn: 0, name: "" }; describe(); };
 $("descForm").onsubmit = e => {
   if (e.submitter && e.submitter.value === "no") return;
-  const v = n => document.querySelector(`[name=${n}]:checked`).value, d = +v("d"), [w, low, high] = v("w").split(",").map(Number), block = +v("o"), face = +$("face").value, eye = .8;
+  const v = n => document.querySelector(`[name=${n}]:checked`).value, d = +v("d"), [w, low, high] = v("w").split(",").map(Number), face = +$("face").value, eye = .8;
   const side = Math.atan(w / 2 / d) / RAD, up = [], down = [];
-  for (let i = 0; i <= 12; i++) {                                    // follow the frame, lifted by whatever is outside
+  for (let i = 0; i <= 12; i++) {                                    // follow the frame
     const a = mix(-side, side, i / 12), c = Math.cos(a * RAD), top = Math.atan((high - eye) / d * c) / RAD;
-    up.push([mod360(face + a), Math.max(top, block + .1)]); down.unshift([mod360(face + a), Math.max(block, Math.atan((low - eye) / d * c) / RAD)]);
+    up.push([mod360(face + a), top]); down.unshift([mod360(face + a), Math.atan((low - eye) / d * c) / RAD]);
   }
-  R.open = [...R.open, [...up, ...down]];
+  R.open = [...R.open, { k: "w", p: [...up, ...down], n: face }];
   if (R.loc) openReport(); else askPlace(openReport);
 };
 
@@ -439,6 +589,80 @@ function declination(lat, lng) {
 let decl = 0;
 
 /* ======================================================================
+   WINDOW DETECTOR: finds a window in one small grey picture.
+   From inside a room a window is a bright four-sided shape in darker
+   surroundings. So: split bright from dark at a few levels, join panes that
+   frames and grills cut apart, take each bright region, fit four corners to it,
+   and keep the one that is most window-like. No library to download.
+   ====================================================================== */
+function detectWindow(g, w, h) {
+  const n = w * h, blur = new Uint8Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, c = 0; for (let b = Math.max(0, y - 1); b <= Math.min(h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(w - 1, x + 1); a++) { s += g[b * w + a]; c++; } blur[y * w + x] = s / c; }
+  // Otsu's method: the level that best separates bright from dark.
+  const hist = new Uint32Array(256); for (let i = 0; i < n; i++) hist[blur[i]]++;
+  let total = 0; for (let i = 0; i < 256; i++) total += i * hist[i];
+  let wb = 0, sb = 0, best = -1, otsu = 128; for (let t = 0; t < 256; t++) { wb += hist[t]; if (!wb || wb === n) continue; sb += t * hist[t]; const d = sb / wb - (total - sb) / (n - wb), v = wb * (n - wb) * d * d; if (v > best) { best = v; otsu = t; } }
+  let top = null;
+  for (const level of [otsu * .62, otsu * .8, otsu, otsu + (255 - otsu) * .3, otsu + (255 - otsu) * .55]) {
+    const found = regions(blur, w, h, level); for (const f of found) if (!top || f.score > top.score) top = f;
+  }
+  return top && top.score > .32 ? top : null;
+}
+function regions(g, w, h, level) {
+  const n = w * h, r = Math.max(2, Math.round(Math.max(w, h) / 48)); let m = new Uint8Array(n);
+  for (let i = 0; i < n; i++) m[i] = g[i] > level ? 1 : 0;
+  m = erode(dilate(m, w, h, r), w, h, r);                             // closes gaps left by frames, mullions and grills
+  const lab = new Int32Array(n), stack = new Int32Array(n), out = []; let id = 0;
+  for (let s = 0; s < n; s++) {
+    if (!m[s] || lab[s]) continue;
+    let sp = 0, area = 0, inside = 0; stack[sp++] = s; lab[s] = ++id; const lo = new Int16Array(h).fill(w), hi = new Int16Array(h).fill(-1), edge = [0, 0, 0, 0];
+    while (sp) {
+      const p = stack[--sp], x = p % w, y = (p - x) / w; area++; inside += g[p]; if (x < lo[y]) lo[y] = x; if (x > hi[y]) hi[y] = x;
+      if (x === 0) edge[0]++; else if (x === w - 1) edge[1]++; if (y === 0) edge[2]++; else if (y === h - 1) edge[3]++;
+      if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = id; stack[sp++] = p - 1; } if (x < w - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = id; stack[sp++] = p + 1; }
+      if (y > 0 && m[p - w] && !lab[p - w]) { lab[p - w] = id; stack[sp++] = p - w; } if (y < h - 1 && m[p + w] && !lab[p + w]) { lab[p + w] = id; stack[sp++] = p + w; }
+    }
+    if (area < n * .025 || area > n * .9) continue;
+    const pts = []; for (let y = 0; y < h; y++) if (hi[y] >= 0) pts.push([lo[y], y], [hi[y] + 1, y], [lo[y], y + 1], [hi[y] + 1, y + 1]);
+    const quad = four(hull(pts)); if (!quad) continue;
+    const qa = Math.abs(poly(quad)), fill = Math.min(area / qa, qa / area), side = quad.map((p, i) => Math.hypot(quad[(i + 1) % 4][0] - p[0], quad[(i + 1) % 4][1] - p[1])), a = (side[0] + side[2]) / 2, b = (side[1] + side[3]) / 2, ratio = Math.max(a, b) / Math.min(a, b);
+    const square = quad.reduce((s2, p, i) => { const u = quad[(i + 3) % 4], v = quad[(i + 1) % 4], ax = u[0] - p[0], ay = u[1] - p[1], bx = v[0] - p[0], by = v[1] - p[1]; return Math.max(s2, Math.abs((ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1))); }, 0);
+    if (fill < .72 || ratio > 5 || square > .62) continue;
+    // Compare just inside with just outside: a real opening is much brighter than the wall around it.
+    const cx = quad.reduce((s2, p) => s2 + p[0], 0) / 4, cy = quad.reduce((s2, p) => s2 + p[1], 0) / 4; let wall = 0, k = 0, light = 0, k2 = 0;
+    for (let i = 0; i < 4; i++) for (let t = .1; t < 1; t += .1) { const p = quad[i], q = quad[(i + 1) % 4], x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t; for (const [f, into] of [[1.13, 0], [.84, 1]]) { const X = Math.round(cx + (x - cx) * f), Y = Math.round(cy + (y - cy) * f); if (X < 0 || Y < 0 || X >= w || Y >= h) continue; if (into) { light += g[Y * w + X]; k2++; } else { wall += g[Y * w + X]; k++; } } }
+    const contrast = k && k2 ? light / k2 - wall / k : 0; if (contrast < 22) continue;
+    const cut = (edge[0] + edge[1]) / h + (edge[2] + edge[3]) / w, middle = 1 - Math.min(1, Math.hypot((cx - w / 2) / w, (cy - h / 2) / h) * 1.5);
+    out.push({ quad, touches: cut > .12, score: fill * fill * (1 - square * .5) * Math.min(1, contrast / 60) * (.55 + .45 * middle) * Math.min(1, .5 + area / n * 4) * (cut > .12 ? .75 : 1), contrast: Math.round(contrast), fill, area: area / n });
+  }
+  return out;
+}
+function dilate(m, w, h, r) { return pass(m, w, h, r, 1); }
+function erode(m, w, h, r) { return pass(m, w, h, r, 0); }
+function pass(m, w, h, r, v) {                                        // separable box: v = 1 grows, v = 0 shrinks
+  const a = new Uint8Array(m.length), b = new Uint8Array(m.length);
+  for (let y = 0; y < h; y++) { let last = -1e4; for (let x = 0; x < w; x++) { if (m[y * w + x] === v) last = x; a[y * w + x] = x - last <= r ? v : 1 - v; } last = 1e4; for (let x = w - 1; x >= 0; x--) { if (m[y * w + x] === v) last = x; if (last - x <= r) a[y * w + x] = v; } }
+  for (let x = 0; x < w; x++) { let last = -1e4; for (let y = 0; y < h; y++) { if (a[y * w + x] === v) last = y; b[y * w + x] = y - last <= r ? v : 1 - v; } last = 1e4; for (let y = h - 1; y >= 0; y--) { if (a[y * w + x] === v) last = y; if (last - y <= r) b[y * w + x] = v; } }
+  return b;
+}
+const turnOf = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+const poly = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+function hull(p) { p = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = q => { const o = []; for (const x of q) { while (o.length > 1 && turnOf(o[o.length - 2], o[o.length - 1], x) <= 0) o.pop(); o.push(x); } o.pop(); return o; }; return [...half(p), ...half(p.reverse())]; }
+/** Shrinks a convex outline to four sides by repeatedly removing the side whose neighbours can close over it most cheaply. */
+function four(p) {
+  p = p.slice(); if (p.length < 4) return null;
+  while (p.length > 4) {
+    let low = Infinity, at = -1, pt = null;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[(i + p.length - 1) % p.length], b = p[i], c = p[(i + 1) % p.length], d = p[(i + 2) % p.length], den = (b[0]-a[0])*(d[1]-c[1]) - (b[1]-a[1])*(d[0]-c[0]);
+      if (Math.abs(den) < 1e-9) continue; const t = ((c[0]-a[0])*(d[1]-c[1]) - (c[1]-a[1])*(d[0]-c[0])) / den; if (t < 1) continue;
+      const q = [a[0] + (b[0]-a[0]) * t, a[1] + (b[1]-a[1]) * t], add = Math.abs(turnOf(b, q, c)) / 2; if (add < low) { low = add; at = i; pt = q; }
+    }
+    if (at < 0) return null; p[at] = pt; p.splice((at + 1) % p.length, 1);
+  }
+  return p;
+}
+/* ======================================================================
    TRACE: camera + phone attitude
    The cross marks where the BACK of the phone points, so this needs the full
    3D attitude. Android's alpha is tied to north. iOS alpha starts anywhere, so
@@ -463,6 +687,50 @@ const Pose = { p: null, north: null, sure: false, abs: false, on: false, acc: nu
       this.acc = e.webkitCompassAccuracy; this.p = [e.alpha - this.north, e.beta, e.gamma];
     } else { if (absolute) this.abs = true; else if (this.abs || e.absolute !== true) return; this.p = [e.alpha, e.beta, e.gamma]; }
   } };
+/* Which way does the window face? In a flat rectangle the top and bottom edges are parallel in the real world, so the
+   planes through your eye and each edge cross along the window's own horizontal line. The facing is square to that.
+   It gets shaky when the edges look nearly parallel, so it's limited to 40 degrees off the way you're looking. */
+function facesFrom(c) {                                              // c: corners as directions, [top a, top b, bottom b, bottom a]
+  const mid = azAlt(unit(c.reduce((s, v) => s.map((x, i) => x + v[i]), [0, 0, 0])))[0], along = cross(unit(cross(c[0], c[1])), unit(cross(c[3], c[2])));
+  const flat = Math.hypot(along[0], along[1]); if (Math.hypot(...along) < .06 || flat < .02) return mid;
+  const n = azAlt([along[1], -along[0], 0])[0], off = [signed(n - mid), signed(n + 180 - mid)].sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+  return mod360(mid + clamp(off, -40, 40));
+}
+const LONG_FOV = 66;                                                 // main phone cameras see about 66 degrees along the long side of video
+const scan = { on: false, win: null, good: 0, faces: null, at: 0, locked: false, since: 0 };
+const small = document.createElement("canvas"), sctx = small.getContext("2d", { willReadFrequently: true });
+/* The whole camera picture is shown, uncropped, under the top bar: a wider view means less stepping back.
+   place() lays it out; focal() is how many screen pixels one unit of tangent covers; cy is the screen row it looks along. */
+let cy = 0;
+function place() {
+  const v = $("cam"), a = v.videoWidth, b = v.videoHeight, has = !!(a && b && stream); $("trace").classList.toggle("cam", has); if (!has) { cy = H / 2; place.k = 0; return; }
+  const top = 62, k = Math.min(W / a, (H - top) / b); place.k = k; cy = top + b * k / 2; Object.assign(v.style, { width: a * k + "px", height: b * k + "px", left: (W - a * k) / 2 + "px", top: top + "px", right: "auto", bottom: "auto" });
+}
+const focal = () => place.k ? Math.max($("cam").videoWidth, $("cam").videoHeight) / 2 / Math.tan(LONG_FOV / 2 * RAD) * place.k : H / 2 / Math.tan(32 * RAD);
+function lookForWindow(t, f, r, u) {
+  const v = $("cam"); if (!scan.on || scan.locked || t - scan.at < 130 || v.readyState < 2 || !v.videoWidth) return; scan.at = t;
+  const vw = v.videoWidth, vh = v.videoHeight, k = 168 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k);
+  small.width = w; small.height = h; sctx.drawImage(v, 0, 0, w, h);
+  const d = sctx.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h); for (let i = 0; i < g.length; i++) g[i] = (d[i*4] * 77 + d[i*4+1] * 151 + d[i*4+2] * 28) >> 8;
+  const hit = detectWindow(g, w, h), F = Math.max(w, h) / 2 / Math.tan(LONG_FOV / 2 * RAD);
+  if (!hit || hit.touches) { scan.good = Math.max(0, scan.good - 2); if (!scan.good) scan.win = null; scan.hint = hit ? "far" : ""; return; }
+  const dirs = hit.quad.map(([x, y]) => { const a = (x - w / 2) / F, b = (h / 2 - y) / F; return unit(f.map((q, i) => q + r[i] * a + u[i] * b)); });
+  const hi = dirs.map(azAlt).map((a, i) => ({ v: dirs[i], az: a[0], alt: a[1] })).sort((a, b) => b.alt - a.alt), base = hi[0].az, by = (a, b) => signed(a.az - base) - signed(b.az - base), T = hi.slice(0, 2).sort(by), B = hi.slice(2).sort(by), c = [T[0].v, T[1].v, B[1].v, B[0].v];
+  const face = facesFrom(c), jump = scan.win ? Math.max(...c.map((q, i) => Math.acos(clamp(dot(q, scan.win[i]), -1, 1)) / RAD)) : 99;
+  if (jump > 7) { scan.win = c; scan.faces = aim(face, 0); scan.good = 1; return; }
+  scan.win = c.map((q, i) => unit(q.map((x, j) => mix(scan.win[i][j], x, .3)))); scan.faces = unit(aim(face, 0).map((x, j) => mix(scan.faces[j], x, .25))); scan.good++;
+  if (scan.good >= 12 && R.loc) lockWindow();                          // about a second and a half of agreement
+}
+function lockWindow() {
+  scan.locked = true; if (navigator.vibrate) navigator.vibrate(40);
+  R.open = [...R.open.filter(o => o !== scan.made), scan.made = { k: "w", p: scan.win.map(azAlt), n: azAlt(scan.faces)[0] }]; picked = null;
+  $("scanBar").hidden = true; $("sheetDay").append($("day")); $("sheet").hidden = false; $("sheet").scrollTop = 0; drawDay(); setArcs(); say();
+}
+function startScan() { Object.assign(scan, { on: true, win: null, good: 0, faces: null, locked: false, since: performance.now(), hint: "" }); $("sheet").hidden = true; $("scanBar").hidden = false; $("handBar").hidden = true; setArcs(); say(); }
+$("rescan").onclick = () => { R.open = R.open.filter(o => o !== scan.made); scan.made = null; startScan(); };
+$("toReport").onclick = () => openReport();
+$("useIt").onclick = () => { if (scan.win) lockWindow(); };
+$("byHand").onclick = () => { scan.on = false; $("scanBar").hidden = true; $("handBar").hidden = false; say(); };
 let fix = 0, pts = [], raf = 0, view = null, arcs = [], stream = null, last = 0, session = 0;
 function attitude() {
   const [al, be, ga] = Pose.p, a = (al - decl - fix) * RAD, b = be * RAD, g = ga * RAD, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
@@ -474,34 +742,40 @@ $("goTrace").onclick = () => { R = { loc: R.loc, open: [], turn: 0, name: "" }; 
 $("addWin").onclick = () => trace();
 async function trace() {
   const id = ++session, sensors = Pose.start();                      // all three asked inside the tap
-  const cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }) : Promise.reject();
+  const cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }) : Promise.reject();
   const place = R.loc ? Promise.resolve(R.loc) : locate();
-  pts = []; view = null; show("trace"); say(); size();
-  cam.then(s => { if (id !== session || $("trace").hidden) return s.getTracks().forEach(t => t.stop()); stream = s; $("cam").srcObject = s; $("cam").play().catch(() => {}); }, () => {});
+  pts = []; view = null; scan.made = null; show("trace"); size(); startScan();
+  cam.then(s => { say(); if (id !== session || $("trace").hidden) return s.getTracks().forEach(t => t.stop()); stream = s; $("cam").srcObject = s; $("cam").play().catch(() => {}); }, () => { if (id === session) { toast("No camera, so mark the window by hand"); $("byHand").click(); } });
   place.then(p => { if (id !== session) return; setLoc(p); }, () => { if (id === session && !$("trace").hidden) askPlace(() => setLoc(R.loc)); });
   if (!await sensors) { if (id === session && !$("trace").hidden) describe("This device has no compass I can read, so describe the window instead. On a phone you can trace it with the camera."); return; }
   if (id === session) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); say(); }
 }
-function setLoc(p) {
-  R.loc = p; decl = declination(p.lat, p.lng); arcs = [];
-  const y = new Date().getFullYear(), days = [["June", Date.UTC(y, 5, 21, 12)], ["Today", Date.now()], ["Dec", Date.UTC(y, 11, 21, 12)]];
-  for (const [name, t] of days) {
-    const noon = +SunCalc.getTimes(new Date(t), p.lat, p.lng).solarNoon, line = [];
-    for (let i = -48; i <= 48; i++) { const s = SunCalc.getPosition(new Date(noon + i * 9e5), p.lat, p.lng); if (s.altitude > -1) line.push(aim(s.azimuth, s.altitude)); }
-    arcs.push([name, line]);
+function setLoc(p) { R.loc = p; decl = declination(p.lat, p.lng); setArcs(); say(); }
+/* Sun paths drawn over the camera: today's or the chosen month's, with the year's extremes when marking by hand. */
+function setArcs() {
+  arcs = []; if (!R.loc) return;
+  const y = new Date().getFullYear(), one = picked === null ? ["Sun today", Date.now()] : [`Sun in ${LONG[picked]}`, Date.UTC(y, picked, 16, 12)], days = scan.on ? [one] : [["Sun in June", Date.UTC(y, 5, 21, 12)], one, ["Sun in December", Date.UTC(y, 11, 21, 12)]];
+  for (const day of days) {
+    const noon = +SunCalc.getTimes(new Date(day[1]), R.loc.lat, R.loc.lng).solarNoon, line = [];
+    for (let i = -48; i <= 48; i++) { const s = SunCalc.getPosition(new Date(noon + i * 9e5), R.loc.lat, R.loc.lng); if (s.altitude > -1) line.push(aim(s.azimuth, s.altitude)); }
+    arcs.push([day[0], line, day === one]);
   }
-  say();
 }
-function stopTrace() { session++; cancelAnimationFrame(raf); raf = 0; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("cam").srcObject = null; $("trace").hidden = true; }
+function stopTrace() { session++; cancelAnimationFrame(raf); raf = 0; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("cam").srcObject = null; place(); $("trace").hidden = true; }
 function say() {
   const ready = !!(R.loc && Pose.p);
+  if (scan.on) {
+    const wait = performance.now() - scan.since, dark = new Date().getHours() < 6 || new Date().getHours() >= 19;
+    $("useIt").disabled = !(ready && scan.win); $("say").textContent = scan.locked ? `Window found, facing ${dirName(azAlt(scan.faces)[0])}` : !R.loc ? "Finding your location…" : !Pose.p ? "Starting the compass…" : scan.win ? "Hold steady…" : scan.hint === "far" ? "Step back until the whole window is in view" : wait > 9000 ? (dark ? "Scanning needs daylight outside. Mark the corners by hand instead" : "Can't find it yet. Face the window squarely, or mark it by hand") : "Point at the whole window";
+    return;
+  }
   $("mark").disabled = !ready; $("undo").disabled = !pts.length; $("finish").disabled = pts.length < 3;
   $("align").hidden = !(ready && SunCalc.getPosition(new Date(), R.loc.lat, R.loc.lng).altitude > 4);
   $("say").textContent = !R.loc ? "Finding your location…" : !Pose.p ? "Starting the compass…" : !pts.length ? "Put the cross on a corner of the sky you can see, then tap Mark" : pts.length < 3 ? "Move along the edge of the sky and mark the next corner" : "Keep going round roofs and frames, or tap Finish";
 }
 $("mark").onclick = () => { if (!view) return; pts.push(view.f.slice()); if (navigator.vibrate) navigator.vibrate(20); say(); };
 $("undo").onclick = () => { pts.pop(); say(); };
-$("finish").onclick = () => { R.open.push(pts.map(azAlt)); openReport(); };
+$("finish").onclick = () => { R.open.push({ k: "t", p: pts.map(azAlt) }); picked = null; openReport(); };
 $("traceClose").onclick = () => { stopTrace(); if (R.open.length) openReport(); else show("start"); };
 $("align").onclick = () => {
   const s = SunCalc.getPosition(new Date(), R.loc.lat, R.loc.lng), off = signed(s.azimuth - azAlt(view.f)[0]);
@@ -515,25 +789,32 @@ function frame(t) {
   raf = requestAnimationFrame(frame);
   const to = attitude(), k = 1 - Math.exp(-Math.min(.1, (t - last) / 1000) / .08); last = t;
   view = view ? { f: unit(view.f.map((x, i) => mix(x, to.f[i], k))), u: unit(view.u.map((x, i) => mix(x, to.u[i], k))) } : to;
-  const f = view.f, r = unit(cross(f, view.u)), u = cross(r, f), ty = Math.tan(32 * RAD), tx = ty * W / H;
-  const P = v => { const z = dot(v, f); return z < .12 ? null : [W/2 * (1 + dot(v, r) / z / tx), H/2 * (1 - dot(v, u) / z / ty)]; };
+  if (Math.abs((frame.sized || 0) - t) > 400) { frame.sized = t; place(); }
+  const f = view.f, r = unit(cross(f, view.u)), u = cross(r, f), F = focal(), ty = H / 2 / F, tx = W / 2 / F;
+  const P = v => { const z = dot(v, f); return z < .12 ? null : [W/2 * (1 + dot(v, r) / z / tx), cy - H/2 * dot(v, u) / z / ty]; };
   const line = (vs, close) => { ctx.beginPath(); let pen = false; for (const v of close ? [...vs, vs[0]] : vs) { const p = P(v); if (!p) { pen = false; continue; } pen ? ctx.lineTo(...p) : ctx.moveTo(...p); pen = true; } };
   const text = (s, x, y, px) => { ctx.font = `650 ${px}px -apple-system,"Segoe UI",Roboto,sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,24,32,.7)"; ctx.strokeText(s, x, y); ctx.fillStyle = "#fff"; ctx.fillText(s, x, y); };
+  lookForWindow(t, f, r, u); if (scan.on && t - (frame.told || 0) > 250) { frame.told = t; say(); }
   ctx.clearRect(0, 0, W, H); ctx.lineJoin = ctx.lineCap = "round";
   // Sun paths: see the summer, winter and present sun cross the real window.
-  for (const [name, vs] of arcs) {
-    line(vs); ctx.lineWidth = name === "Today" ? 7 : 5; ctx.strokeStyle = "rgba(10,24,32,.45)"; ctx.stroke();
-    ctx.setLineDash(name === "Today" ? [] : [2, 9]); ctx.lineWidth = name === "Today" ? 4 : 3.5; ctx.strokeStyle = "#ffd23f"; ctx.stroke(); ctx.setLineDash([]);
+  for (const [name, vs, main] of arcs) {
+    line(vs); ctx.lineWidth = main ? 7 : 5; ctx.strokeStyle = "rgba(10,24,32,.45)"; ctx.stroke();
+    ctx.setLineDash(main ? [] : [2, 9]); ctx.lineWidth = main ? 4 : 3.5; ctx.strokeStyle = "#ffd23f"; ctx.stroke(); ctx.setLineDash([]);
     let best = null; for (const v of vs) { const p = P(v); if (p && p[0] > 40 && p[0] < W - 40 && p[1] > 110 && p[1] < H - 180 && (!best || Math.abs(p[0] - W * .72) < Math.abs(best[0] - W * .72))) best = p; }
-    if (best) text(name === "Today" ? "Sun today" : `Sun in ${name}`, best[0], best[1] - 11, 14);
+    if (best) text(name, best[0], best[1] - 11, 14);
+  }
+  if (scan.on && scan.win) {                                          // outline sticks to the real window as the phone moves
+    line(scan.win, true); const sure = scan.locked ? 1 : Math.min(1, scan.good / 12); ctx.fillStyle = `rgba(255,210,63,${.1 + .14 * sure})`; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = "rgba(10,24,32,.5)"; ctx.stroke(); ctx.lineWidth = 4.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+    const q = [...scan.win, scan.win[0]], n = sure * 4, part = []; for (let i = 0; i <= Math.min(3, Math.floor(n)); i++) { part.push(q[i]); if (i + 1 > n) { part.push(unit(q[i].map((x, j) => mix(x, q[i + 1][j], n - i)))); break; } if (i === 3) part.push(q[4]); }
+    line(part); ctx.strokeStyle = "#ffd23f"; ctx.stroke();            // fills round as it becomes certain
   }
   if (pts.length) {
     line([...pts, f], pts.length > 1); if (pts.length > 1) { ctx.fillStyle = "rgba(255,255,255,.24)"; ctx.fill(); }
     ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
     for (const v of pts) { const p = P(v); if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 8, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#1f4a5c"; ctx.stroke(); } }
   }
-  for (const [c, w] of [["rgba(10,24,32,.6)", 7], ["#ffd23f", 3.5]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(W/2 - 26, H/2); ctx.lineTo(W/2 - 7, H/2); ctx.moveTo(W/2 + 7, H/2); ctx.lineTo(W/2 + 26, H/2); ctx.moveTo(W/2, H/2 - 26); ctx.lineTo(W/2, H/2 - 7); ctx.moveTo(W/2, H/2 + 7); ctx.lineTo(W/2, H/2 + 26); ctx.stroke(); }
-  if (Pose.acc !== null && (Pose.acc < 0 || Pose.acc > 20)) text("Compass unsure: move in a figure of eight", W/2, H/2 + 60, 15);
+  if (!scan.on) for (const [c, w] of [["rgba(10,24,32,.6)", 7], ["#ffd23f", 3.5]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(W/2 - 26, cy); ctx.lineTo(W/2 - 7, cy); ctx.moveTo(W/2 + 7, cy); ctx.lineTo(W/2 + 26, cy); ctx.moveTo(W/2, cy - 26); ctx.lineTo(W/2, cy - 7); ctx.moveTo(W/2, cy + 7); ctx.lineTo(W/2, cy + 26); ctx.stroke(); }
+  if (!scan.locked && Pose.acc !== null && (Pose.acc < 0 || Pose.acc > 20)) text("Compass unsure: move in a figure of eight", W/2, cy + 60, 15);
 }
 
 /* ---------- Open a shared report ---------- */
