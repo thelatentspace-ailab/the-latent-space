@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/products/sunpointer", "destination": "/products/sunpointer/index.html" },
+    { "source": "/products/home-sunlight", "destination": "/products/home-sunlight/index.html" },
+    { "source": "/products/shady-seat", "destination": "/products/shady-seat/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

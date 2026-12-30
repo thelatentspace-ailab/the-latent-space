@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShadySeat: which side should I sit?</title>
+<meta name="description" content="Going by bus, car, train or plane? Find out which side stays in the shade for your exact route and time.">
+<meta name="theme-color" content="#f3f5f2">
+<link rel="canonical" href="https://thelatentspace.dev/products/shady-seat">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ShadySeat: which side should I sit?">
+<meta property="og:description" content="Pick the shady side of the bus, car, train or plane, for your exact route and time.">
+<meta property="og:url" content="https://thelatentspace.dev/products/shady-seat">
+<!-- ShadySeat by The Latent Space. One file, no backend, no tracking. Place names go to Open-Meteo's geocoder;
+     for road trips the two end points go to the OSRM routing service. Everything else is worked out here. -->
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;background:#111a22;color:#fff;padding:12px 20px;border-radius:99px;font-size:15px;white-space:nowrap}
+.hits:empty{display:none}
+.hits button{display:block;width:100%;min-height:46px;text-align:left;padding:10px 12px;border-top:1px solid var(--line);font-size:15px}
+.hits p{padding:11px 12px;font-size:14.5px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+:root{--ink:#14211c;--soft:#50605a;--line:#cdd5d0;--sign:#0a5c43;--sun:#f5a800;color-scheme:light}
+body{background:#f3f5f2;color:var(--ink);font:400 16.5px/1.5 "Avenir Next",Avenir,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--sign);outline-offset:3px;border-radius:8px}
+.wrap{max-width:540px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 18px 56px}
+.back{color:var(--soft);font-size:15px;min-height:44px;display:inline-flex;align-items:center}
+h1{font-size:clamp(34px,10vw,48px);line-height:1.04;letter-spacing:-.03em;font-weight:700;margin:8px 0 10px;text-wrap:balance}
+h2{font-size:20px;line-height:1.25;margin-bottom:10px}
+.soft{color:var(--soft)}
+form{margin-top:22px}
+.ends{position:relative;background:#fff;border-radius:16px;box-shadow:inset 0 0 0 1.5px #a9b6af}
+.field{position:relative;padding:9px 56px 0 16px}
+.field+.field{border-top:1px solid var(--line)}
+.field label{font-size:13.5px;color:var(--soft);display:block}
+.field input{width:100%;height:38px;border:0;background:none;font-size:18px;font-weight:600;outline:none}
+.field:focus-within{box-shadow:inset 0 0 0 2.5px var(--sign);border-radius:14px}
+.field .hits{margin:0 -40px 0 -4px}
+.icon{position:absolute;right:6px;top:10px;width:46px;height:46px;display:grid;place-items:center}
+.icon svg{width:23px;height:23px;fill:none;stroke:var(--sign);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#e0e6e2;border-radius:14px;padding:4px;margin-top:12px}
+.seg label{position:relative;display:grid;place-items:center;min-height:46px;border-radius:11px;font-weight:600;font-size:15.5px;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.seg label:has(:checked){background:#fff;color:var(--sign);box-shadow:0 1px 3px rgba(20,33,28,.25)}
+.seg label:has(:focus-visible){outline:3px solid var(--sign)}
+.when{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;font-weight:600}
+.when input{height:48px;border-radius:12px;border:1.5px solid #a9b6af;background:#fff;padding:0 12px;min-width:0;max-width:230px}
+.btn{display:block;width:100%;min-height:58px;border-radius:14px;background:var(--sign);color:#fff;font-size:18.5px;font-weight:700;margin-top:16px}
+.btn:disabled{opacity:.65}.btn.alt{background:none;color:var(--sign);box-shadow:inset 0 0 0 1.5px var(--sign);font-size:17px}
+#err{color:#a3260f;font-weight:600;margin-top:12px}
+
+/* The answer is a highway sign */
+.sign{background:var(--sign);color:#fff;border-radius:20px;padding:6px;margin-top:30px;scroll-margin-top:14px}
+.sign>div{border:3px solid #fff;border-radius:15px;padding:18px 18px 20px;text-align:center}
+.sign p{font-size:17px;line-height:1.4;text-wrap:balance}
+.sign .big{display:flex;align-items:center;justify-content:center;gap:18px;font-size:clamp(52px,17vw,80px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:2px 0 6px}
+.sign .big.word{font-size:clamp(38px,12vw,56px)}
+.sign .big svg{width:.85em;height:.85em;fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+section.block{border-top:1px solid var(--line);padding-top:22px;margin-top:26px}
+.pair{display:grid;grid-template-columns:132px 1fr;gap:20px;align-items:center;margin-top:24px}
+.pair svg{width:100%;display:block}
+.lanes{display:grid;grid-template-columns:44px 1fr;gap:6px 10px;align-items:center;font-size:14.5px;font-weight:600}
+.lane{position:relative;height:30px;border-radius:7px;background:#dde4df;overflow:hidden}
+.lane i{position:absolute;top:0;bottom:0;background:var(--sun)}
+.lane i.night{background:#3c4a55}
+.ticks{position:relative;height:20px;font-size:13px;font-weight:400;color:var(--soft)}
+.ticks span{position:absolute;white-space:nowrap}
+.key{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13.5px;color:var(--soft);margin:10px 0 0 54px}
+.key i{display:inline-block;width:14px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#steps{list-style:none;padding:0;margin-top:12px}
+#steps li{display:grid;grid-template-columns:auto 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15.5px}
+#steps b{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--sign);margin-top:6px}
+input[type=range]{width:100%;height:34px;accent-color:var(--sign)}
+.len{display:flex;justify-content:space-between;font-weight:600}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="/products">← The Latent Space</a>
+  <h1>Which side should I sit?</h1>
+  <p class="soft">Pick the shady side before you board, for your exact route and time.</p>
+  <form id="form" autocomplete="off" novalidate>
+    <div class="ends">
+      <div class="field"><label for="from">From</label><input id="from" type="text" placeholder="Town or city" enterkeyhint="next"><button type="button" class="icon" id="here" aria-label="Use my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><div class="hits" id="fromHits"></div></div>
+      <div class="field"><label for="to">To</label><input id="to" type="text" placeholder="Town or city" enterkeyhint="done"><button type="button" class="icon" id="swap" aria-label="Swap from and to"><svg viewBox="0 0 24 24"><path d="M8 4v16M8 4 4 8M8 4l4 4M16 20V4M16 20l4-4M16 20l-4-4"/></svg></button><div class="hits" id="toHits"></div></div>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Travelling by"><label><input type="radio" name="mode" value="bus" checked>Bus</label><label><input type="radio" name="mode" value="car">Car</label><label><input type="radio" name="mode" value="train">Train</label><label><input type="radio" name="mode" value="flight">Flight</label></div>
+    <div class="when"><label for="when">Leaving</label><input id="when" type="datetime-local"></div>
+    <div class="seg" role="radiogroup" aria-label="What do you want?"><label><input type="radio" name="want" value="shade" checked>I want shade</label><label><input type="radio" name="want" value="sun">I want sun</label></div>
+    <button class="btn" id="go">Find my side</button>
+    <p id="err" role="alert" hidden></p>
+  </form>
+
+  <div id="out" hidden>
+    <div class="sign" id="sign" tabindex="-1"><div><p id="lead"></p><div class="big" id="big"></div><p id="why"></p></div></div>
+    <div class="pair"><svg id="cabin" viewBox="0 0 132 190" role="img"></svg><div><h2 id="routeT"></h2><svg id="map" viewBox="0 0 300 190" role="img"></svg></div></div>
+    <section class="block"><h2>Sun during the trip</h2>
+      <div class="lanes"><span>Left</span><div class="lane" id="laneL"></div><span>Right</span><div class="lane" id="laneR"></div><span></span><div class="ticks" id="ticks"></div></div>
+      <div class="key"><span><i style="background:var(--sun)"></i>Sun on this side</span><span><i style="background:#dde4df"></i>Shade</span><span id="nightKey"><i style="background:#3c4a55"></i>Dark outside</span></div>
+      <details><summary>Show the times</summary><ul id="steps"></ul></details>
+    </section>
+    <section class="block"><div class="len"><label for="len">Trip length</label><span id="lenOut"></span></div><input type="range" id="len" step="5"><p class="soft" style="font-size:14.5px" id="basis"></p></section>
+    <button class="btn alt" id="shareBtn">Share this trip</button>
+    <p class="soft" style="font-size:14.5px;margin-top:16px">Left and right are for someone facing the way the vehicle is moving. If your seat faces backwards, swap them. Hills, trees and cloud aren't counted.</p>
+  </div>
+  <p class="soft" style="font-size:13.5px;margin-top:22px">Places: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Open-Meteo</a>. Roads: <a href="https://project-osrm.org/" target="_blank" rel="noopener" style="color:inherit">OSRM</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>.</p>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>
+/*! SunCalc 2.1.4, https://github.com/mourner/suncalc
+Copyright (c) 2026, Volodymyr Agafonkin. All rights reserved.
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
+var SunCalc=(()=>{var S=Object.defineProperty;var _=Object.getOwnPropertyDescriptor;var $=Object.getOwnPropertyNames;var n0=Object.prototype.hasOwnProperty;var t0=(o,n)=>{for(var t in n)S(o,t,{get:n[t],enumerable:!0})},o0=(o,n,t,i)=>{if(n&&typeof n=="object"||typeof n=="function")for(let s of $(n))!n0.call(o,s)&&s!==t&&S(o,s,{get:()=>n[s],enumerable:!(i=_(n,s))||i.enumerable});return o};var e0=o=>o0(S({},"__esModule",{value:!0}),o);var p0={};t0(p0,{getPosition:()=>W,getTimes:()=>Y});var{PI:D,sin:d,cos:c,tan:U,asin:G,atan2:B,acos:s0,sqrt:c0,abs:b,round:K,floor:r0}=Math,a=D/180,P=1e3*60*60*24,Q=2440588,J=2451545;function I(o){return new Date((o+.5-Q)*P)}function q(o){return o.valueOf()/P-.5+Q-J}function i0(o){let n=2e3+o/365.2425,t;return n<1920?(t=n-1900,-2.79+t*(1.494119+t*(-.0598939+t*(.0061966-t*197e-6)))):n<1941?(t=n-1920,21.2+t*(.84493+t*(-.0761+t*.0020936))):n<1961?(t=n-1950,29.07+t*(.407+t*(-1/233+t/2547))):n<1986?(t=n-1975,45.45+t*(1.067+t*(-1/260-t/718))):n<2005?(t=n-2e3,63.86+t*(.3345+t*(-.060374+t*(.0017275+t*(651814e-9+t*2373599e-11))))):n<2050?(t=n-2e3,62.92+t*(.32217+t*.005589)):(t=(n-1820)/100,-20+32*t*t-.5628*(2150-n))}function x(o){return o+i0(o)/86400}function u0(o,n,t){return(B(d(o),c(o)*d(n)-U(t)*c(n))/a+540)%360}function V(o,n,t){return G(d(n)*d(t)+c(n)*c(t)*c(o))}function F(o,n){return a*(280.46061837+360.98564736629*o)-n}function a0(o){return o<0&&(o=0),2967e-7/U(o+.00312536/(o+.08901179))}function y(o){let n=o/36525,t=a*(280.46646+n*(36000.76983+n*3032e-7)),i=a*(357.52911+n*(35999.05029-n*1537e-7)),s=d(i),f=c(i),r=a*((1.914602-n*(.004817+n*14e-6))*s+(.019993-101e-6*n)*2*s*f+289e-6*s*(3-4*s*s)),l=a*(125.04-1934.136*n),e=t+r-a*(.00569+.00478*d(l)),m=a*(23.439291-n*(.0130042+n*(16e-8-n*504e-9)))+a*.00256*c(l);return{ra:B(c(m)*d(e),c(e)),dec:G(d(m)*d(e)),lon:e}}function W(o,n,t){let i=a*-t,s=a*n,f=q(o),r=y(x(f)),l=F(f,i)-r.ra,e=V(l,s,r.dec);return{azimuth:u0(l,s,r.dec),altitude:(e+a0(e))/a}}var R=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];var d0=9e-4;function f0(o){return-2.076*c0(o)/60}function l0(o){return o-2*D*K(o/(2*D))}function j(o,n){for(let t=0;t<3;t++){let i=l0(F(o,n)-y(x(o)).ra);o-=i/(2*D)}return o}function z(o,n,t,i,s,f,r,l,e){let m=d(o),N=i<s;if(!((i-m)*(s-m)<=0))return NaN;let M=(m-d(l)*d(e))/(c(l)*c(e)),H=M<=-1?D:M>=1?0:s0(M),u=f+(N?-H:H)/(2*D),w=t-n;for(;;){let T=y(x(u)),v=F(u,r)-T.ra,p=c(l)*c(T.dec),A=d(l)*d(T.dec)+p*c(v)-m;A<0===N?n=u:t=u;let h=A/(2*D*p*d(v));if(u+h>n&&u+h<t&&b(h)<=b(w)/2){if(w=h,u+=h,b(h)<1e-5)return u}else if(w=(t-n)/2,u=n+w,t-n<1e-8)return u}}function X(o,n){let t=n*6e4;return r0((o.valueOf()+t)/P)*P-t}function m0(o,n,t){let i=t===void 0?o.valueOf():X(o,t)+P/2,s=d0+n/(2*D);return j(K(q(i)-s)+s,n)}function Y(o,n,t,i=0,s){let f=a*-t,r=a*n,l=f0(i),e=m0(o,f,s),m=y(x(e)).dec,N=c(r-m),M=-c(r+y(x(e-.5)).dec),H=-c(r+y(x(e+.5)).dec),u=s===void 0?e-.5:q(X(o,s)),w=u+1,T=u<e-.5,v=w>e+.5,p=T?j(e-1,f):v?j(e+1,f):e,A=p===e?m:y(x(p)).dec,h=c(r-A),g={solarNoon:I(e+J),nadir:I((v&&p-.5<w?p:e)-.5+J)};for(let[k,C,Z]of R){let E=(k+l)*a,L=z(E,e-.5,e,M,N,e,f,r,m),O=z(E,e,e+.5,N,H,e,f,r,m);v&&!(L>=u)&&(L=z(E,e+.5,p,H,h,p,f,r,A)),T&&!(O<w)&&(O=z(E,p,e-.5,h,M,p,f,r,A)),g[C]=L>=u&&L<w?I(L+J):null,g[Z]=O>=u&&O<w?I(O+J):null}if(g.sunrise===null&&g.sunset===null){let k=V(0,r,m),C=(R[0][0]+l)*a;g.alwaysUp=k>C,g.alwaysDown=k<=C}return g}var h0=new Int32Array([0,0,1,0,6288774,-20905355,2,0,-1,0,1274027,-3699111,2,0,0,0,658314,-2955968,0,0,2,0,213618,-569925,0,1,0,0,-185116,48888,0,0,0,2,-114332,-3149,2,0,-2,0,58793,246158,2,-1,-1,0,57066,-152138,2,0,1,0,53322,-170733,2,-1,0,0,45758,-204586,0,1,-1,0,-40923,-129620,1,0,0,0,-34720,108743,0,1,1,0,-30383,104755,2,0,0,-2,15327,10321,0,0,1,2,-12528,0,0,0,1,-2,10980,79661,4,0,-1,0,10675,-34782,0,0,3,0,10034,-23210,4,0,-2,0,8548,-21636,2,1,-1,0,-7888,24208,2,1,0,0,-6766,30824,1,0,-1,0,-5163,-8379,1,1,0,0,4987,-16675,2,-1,1,0,4036,-12831,2,0,2,0,3994,-10445,4,0,0,0,3861,-11650,2,0,-3,0,3665,14403,0,1,-2,0,-2689,-7003,2,0,-1,2,-2602,0,2,-1,-2,0,2390,10056,1,0,1,0,-2348,6322,2,-2,0,0,2236,-9884,0,1,2,0,-2120,5751,0,2,0,0,-2069,0,2,-2,-1,0,2048,-4950,2,0,1,-2,-1773,4130,2,0,0,2,-1595,0,4,-1,-1,0,1215,-3958,0,0,2,2,-1110,0,3,0,-1,0,-892,3258,2,1,1,0,-810,2616,4,-1,-2,0,759,-1897,0,2,-1,0,-713,-2117,2,2,-1,0,-700,2354,2,1,-2,0,691,0,2,-1,0,-2,596,0,4,0,1,0,549,-1423,0,0,4,0,537,-1117,4,-1,0,0,520,-1571,1,0,-2,0,-487,-1739,2,1,0,-2,-399,0,0,0,2,-2,-381,-4421,1,1,1,0,351,0,3,0,-2,0,-340,0,4,0,-3,0,330,0,2,-1,2,0,327,0,0,2,1,0,-323,1165,1,1,-1,0,299,0,2,0,3,0,294,0,2,0,-1,-2,0,8752]),D0=new Int32Array([0,0,0,1,5128122,0,0,1,1,280602,0,0,1,-1,277693,2,0,0,-1,173237,2,0,-1,1,55413,2,0,-1,-1,46271,2,0,0,1,32573,0,0,2,1,17198,2,0,1,-1,9266,0,0,2,-1,8822,2,-1,0,-1,8216,2,0,-2,-1,4324,2,0,1,1,4200,2,1,0,-1,-3359,2,-1,-1,1,2463,2,-1,0,1,2211,2,-1,-1,-1,2065,0,1,-1,-1,-1870,4,0,-1,-1,1828,0,1,0,1,-1794,0,0,0,3,-1749,0,1,-1,1,-1565,1,0,0,1,-1491,0,1,1,1,-1475,0,1,1,-1,-1410,0,1,0,-1,-1344,1,0,0,-1,-1335,0,0,3,1,1107,4,0,0,-1,1021,4,0,-1,1,833,0,0,1,-3,777,4,0,-2,1,671,2,0,0,-3,607,2,0,2,-1,596,2,-1,1,-1,491,2,0,-2,1,-451,0,0,3,-1,439,2,0,2,1,422,2,0,-3,-1,421,2,1,-1,1,-366,2,1,0,1,-351,4,0,0,1,331,2,-1,1,1,315,2,-2,0,-1,302,0,0,1,3,-283,2,1,1,-1,-229,1,1,0,-1,223,1,1,0,1,223,0,1,-2,-1,-220,2,1,-1,-1,-220,1,0,1,1,-185,2,-1,-2,-1,181,0,1,2,1,-177,4,0,-2,-1,176,4,-1,-1,-1,166,1,0,1,-1,-164,4,0,1,-1,132,1,0,-1,-1,-119,4,-1,0,-1,115,2,-2,0,1,107]);return e0(p0);})();
+</script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const RAD = Math.PI / 180, DAY = 864e5;
+const mod360 = d => ((d % 360) + 360) % 360, signed = d => mod360(d + 180) - 180;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const deviceTZ = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const goodTZ = tz => { try { Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch (e) { return deviceTZ(); } };
+// Minutes a time zone is ahead of UTC at a given moment (handles daylight saving).
+function tzOffset(ms, tz) {
+  const p = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+    .formatToParts(new Date(ms)).forEach(x => { p[x.type] = +x.value; });
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 6e4) * 6e4) / 6e4);
+}
+async function getJSON(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try { const r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const locate = () => new Promise((ok, no) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition(p => ok({ name: "My location", lat: p.coords.latitude, lng: p.coords.longitude, tz: deviceTZ() }), no, { timeout: 8000, maximumAge: 6e5 }) : no());
+
+/* Place search: typed coordinates work offline, names go to Open-Meteo's free geocoder. */
+function placeSearch(input, list, onPick) {
+  let timer = 0, run = 0, hits = [];
+  const pick = p => { list.replaceChildren(); hits = []; input.value = p.name; onPick(p); };
+  const show = (items, msg) => { hits = items; list.replaceChildren(...items.map(p => el("button", { type: "button", onclick: () => pick(p) }, el("b", { textContent: p.name }), " " + p.detail)), ...(msg ? [el("p", { textContent: msg })] : [])); };
+  input.addEventListener("input", () => {
+    clearTimeout(timer); const q = input.value.trim(), id = ++run;
+    const m = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+    if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) return show([{ name: `${+m[1]}, ${+m[2]}`, detail: "Use these coordinates", lat: +m[1], lng: +m[2], tz: deviceTZ() }]);
+    if (q.length < 2) return show([]);
+    timer = setTimeout(async () => {
+      try {
+        const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en`);
+        if (id !== run) return;
+        show((j.results || []).map(r => ({ name: r.name, detail: [r.admin1, r.country].filter(Boolean).join(", "), lat: r.latitude, lng: r.longitude, tz: goodTZ(r.timezone) })), j.results ? "" : "No match. Check the spelling or try a bigger town nearby.");
+      } catch (e) { if (id === run) show([], "Search isn't reachable. Type coordinates instead, such as 12.97, 77.59."); }
+    }, 260);
+  });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && hits.length) { e.preventDefault(); pick(hits[0]); } });
+}
+/* Shared links carry the whole report after the #, which browsers never send to a server. */
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
+let toastTimer = 0;
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3200); }
+async function share(title, text, data) {
+  const url = location.origin + location.pathname + "#r=" + pack(data);
+  if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Link copied"); } catch (e) { prompt("Copy this link", url); }
+}
+const okPlace = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
+let A = null, B = null, trip = null;                                // ends of the trip, then the worked-out route
+const val = n => document.querySelector(`[name=${n}]:checked`).value;
+const KM = (a, b) => { const p = (b[0]-a[0])*RAD, q = (b[1]-a[1])*RAD, h = Math.sin(p/2)**2 + Math.cos(a[0]*RAD)*Math.cos(b[0]*RAD)*Math.sin(q/2)**2; return 12742 * Math.asin(Math.sqrt(h)); };
+const heading = (a, b) => mod360(Math.atan2(Math.sin((b[1]-a[1])*RAD)*Math.cos(b[0]*RAD), Math.cos(a[0]*RAD)*Math.sin(b[0]*RAD) - Math.sin(a[0]*RAD)*Math.cos(b[0]*RAD)*Math.cos((b[1]-a[1])*RAD)) / RAD);
+function greatCircle(a, b, n = 80) {
+  const v = p => [Math.cos(p[0]*RAD)*Math.cos(p[1]*RAD), Math.cos(p[0]*RAD)*Math.sin(p[1]*RAD), Math.sin(p[0]*RAD)], x = v(a), y = v(b), w = Math.acos(clamp(dot(x, y), -1, 1)) || 1e-9;
+  return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = x.map((c, k) => (Math.sin((1-t)*w)*c + Math.sin(t*w)*y[k]) / Math.sin(w)); return [Math.asin(clamp(q[2], -1, 1)) / RAD, Math.atan2(q[1], q[0]) / RAD]; });
+}
+/* Roads come from OSRM. Trains and flights have no free route source, so they use the direct line. */
+async function plan(a, b, mode) {
+  const pa = [a.lat, a.lng], pb = [b.lat, b.lng], direct = KM(pa, pb);
+  if (mode === "flight") return { pts: greatCircle(pa, pb), mins: 30 + direct / 780 * 60, note: "Based on the direct flight path. Adjust the length to match your ticket." };
+  if (mode === "train") return { pts: greatCircle(pa, pb), mins: direct * 1.25 / 55 * 60, note: "Based on a straight line between the two places, because railways have no free route data. Winding lines will differ. Adjust the length to match your timetable." };
+  try {
+    const j = await getJSON(`https://router.project-osrm.org/route/v1/driving/${a.lng.toFixed(3)},${a.lat.toFixed(3)};${b.lng.toFixed(3)},${b.lat.toFixed(3)}?overview=simplified&geometries=geojson`);
+    const r = j.routes && j.routes[0]; if (!r || r.geometry.coordinates.length < 2) throw new Error("no route");
+    return { pts: r.geometry.coordinates.map(c => [c[1], c[0]]), mins: r.duration / 60 * (mode === "bus" ? 1.25 : 1), note: `Based on the usual road route (${Math.round(r.distance / 1000)} km)${mode === "bus" ? ", with extra time for stops" : ""}. Adjust the length if yours is different.` };
+  } catch (e) {
+    return { pts: greatCircle(pa, pb), mins: direct * 1.3 / 45 * 60, note: "The road service didn't answer, so this uses a straight line. Treat it as a rough guide and try again later." };
+  }
+}
+/* ======================================================================
+   THE ANSWER: step along the route. At each step compare the sun's bearing
+   with the direction of travel. 0-180 degrees clockwise is the right side.
+   Sun dead ahead, dead behind or nearly overhead lights neither side.
+   ====================================================================== */
+function work(t) {
+  const cum = [0]; for (let i = 1; i < t.pts.length; i++) cum.push(cum[i-1] + KM(t.pts[i-1], t.pts[i]));
+  const total = cum[cum.length-1] || 1e-6, n = clamp(Math.round(t.mins / 2), 60, 480);
+  let k = 0; const at = f => { const d = clamp(f, 0, 1) * total; k = 0; while (k < cum.length - 2 && cum[k+1] < d) k++; const s = (d - cum[k]) / (cum[k+1] - cum[k] || 1), a = t.pts[k], b = t.pts[k+1]; return [mix(a[0], b[0], s), a[1] + signed(b[1] - a[1]) * s]; };
+  const flight = t.mode === "flight", steps = [];
+  for (let i = 0; i < n; i++) {
+    const f = (i + .5) / n, p = at(f), h = heading(at(f - .006), at(f + .006)), when = t.start + f * t.mins * 6e4, s = SunCalc.getPosition(new Date(when), p[0], p[1]);
+    const rel = Math.sin((s.azimuth - h) * RAD), up = s.altitude > (flight ? -2 : 1);   // planes see over the horizon
+    steps.push({ f, p, h, when, side: !up ? "night" : s.altitude > 72 || Math.abs(rel) < .18 ? "none" : rel > 0 ? "R" : "L" });
+  }
+  const m = t.mins / n, c = s => steps.filter(x => x.side === s).length * m;
+  return { steps, L: c("L"), R: c("R"), none: c("none"), night: c("night") };
+}
+const dur = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h} h ${r} min` : h ? `${h} h` : `${r} min`; };
+const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: A.tz });
+const svg = (tag, a, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
+
+function render() {
+  const w = work(trip), want = val("want"), day = w.L + w.R + w.none, gap = Math.abs(w.L - w.R);
+  const sunny = w.L > w.R ? "L" : "R", shady = sunny === "L" ? "R" : "L", either = gap < Math.max(8, day * .08);
+  const pick = either ? null : want === "sun" ? sunny : shady, name = { L: "left", R: "right" };
+  $("lead").textContent = pick ? "Sit on the" : day < 5 ? "Sit anywhere" : "It hardly matters";
+  $("big").className = "big" + (pick ? "" : " word");
+  const arrow = svg("svg", { viewBox: "0 0 40 40", "aria-hidden": "true" }, svg("path", { d: pick === "L" ? "M35 20H6M18 7 5 20l13 13" : "M5 20h29M22 7l13 13-13 13" }));
+  $("big").replaceChildren(...(pick === "L" ? [arrow, "Left"] : pick === "R" ? ["Right", arrow] : ["Either side"]));
+  const mine = pick && w[pick], other = pick && w[pick === "L" ? "R" : "L"], o = pick && name[pick === "L" ? "R" : "L"];
+  $("why").textContent = day < 5 ? "It's dark for the whole trip." : !pick ? (w.L + w.R < 8 ? "The sun stays ahead, behind or overhead." : `Both sides get about ${dur((w.L + w.R) / 2)} of sun.`)
+    : want === "sun" ? `${dur(mine)} of sun on your side, against ${other < 1 ? "none" : dur(other)} on the ${o}.` : mine < 3 ? `No sun on your side. The ${o} gets ${dur(other)}.` : `Only ${dur(mine)} of sun on your side. The ${o} gets ${dur(other)}.`;
+
+  // Cabin from above, front at the top: sunny side glows, your side is ticked.
+  const cab = [svg("title", {}, pick ? `Seats on the ${name[pick]} recommended` : "Either side")];
+  if (!either) cab.push(svg("path", { d: sunny === "L" ? "M22 40-8 22V176L22 168Z" : "M110 40 140 22V176L110 168Z", fill: "#f5a800", opacity: .75 }));
+  cab.push(svg("rect", { x: 22, y: 6, width: 88, height: 178, rx: trip.mode === "flight" ? 34 : trip.mode === "train" ? 14 : 20, fill: "#fff", stroke: "#14211c", "stroke-width": 3 }), svg("path", { d: "M58 24 66 15l8 9", fill: "none", stroke: "#14211c", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  const rows = trip.mode === "car" ? 2 : 5;
+  for (let r = 0; r < rows; r++) for (const s of ["L", "R"]) {
+    const gapY = trip.mode === "car" ? 58 : 28, x = s === "L" ? 35 : 73, y = (trip.mode === "car" ? 54 : 38) + r * gapY, on = pick === s;
+    cab.push(svg("rect", { x, y, width: 24, height: trip.mode === "car" ? 32 : 21, rx: 6, fill: on ? "#0a5c43" : !either && s === sunny ? "#fbd98a" : "#d3dbd6" }));
+    if (on) cab.push(svg("path", { d: `M${x+7} ${y+11}l4 4 7-8`, fill: "none", stroke: "#fff", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  }
+  $("cabin").replaceChildren(...cab);
+
+  // Route, with the sun drawn on whichever side it falls.
+  const all = trip.pts, k = Math.cos(all[0][0] * RAD), lng0 = all[0][1], X = all.map(p => signed(p[1] - lng0) * k), Y = all.map(p => -p[0]);
+  const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), z = Math.min(230 / (x1 - x0 || 1e-6), 105 / (y1 - y0 || 1e-6));
+  const pt = p => [150 + (signed(p[1] - lng0) * k - (x0 + x1) / 2) * z, 95 + (-p[0] - (y0 + y1) / 2) * z], xy = q => q.map(v => v.toFixed(1)).join(" ");
+  const g = [svg("title", {}, `Route from ${A.name} to ${B.name}`)]; let seg = null;
+  for (const s of w.steps) {
+    if (s.side !== "L" && s.side !== "R") { seg = null; continue; }
+    const q = pt(s.p), a = s.h * RAD, sg = s.side === "R" ? 1 : -1, o2 = [q[0] + Math.cos(a) * 8 * sg, q[1] + Math.sin(a) * 8 * sg];
+    if (!seg || seg.side !== s.side) g.push(seg = Object.assign(svg("path", { fill: "none", stroke: "#f5a800", "stroke-width": 8, "stroke-linecap": "round", "stroke-linejoin": "round" }), { side: s.side, d: "" }));
+    seg.d += (seg.d ? "L" : "M") + xy(o2); seg.setAttribute("d", seg.d + (seg.d.includes("L") ? "" : "h.1"));
+  }
+  g.push(svg("path", { d: "M" + all.map(p => xy(pt(p))).join("L"), fill: "none", stroke: "#14211c", "stroke-width": 4, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  [[all[0], A.name, "#fff"], [all[all.length-1], B.name, "#0a5c43"]].forEach(([p, n, fill], i) => {
+    const q = pt(p), below = i ? pt(all[0])[1] <= q[1] : pt(all[all.length-1])[1] < q[1];
+    g.push(svg("circle", { cx: q[0], cy: q[1], r: 7, fill, stroke: "#14211c", "stroke-width": 3 }), svg("text", { x: clamp(q[0], 75, 225), y: q[1] + (below ? 32 : -17), "text-anchor": "middle", "font-size": 22, "font-weight": 600, fill: "#14211c" }, n.length > 16 ? n.slice(0, 15) + "…" : n));
+  });
+  $("map").replaceChildren(...g); $("routeT").textContent = `Leaves ${clock(trip.start)}, arrives about ${clock(trip.start + trip.mins * 6e4)}`;
+
+  // Two lanes: when each side is in the sun.
+  const runs = []; w.steps.forEach((s, i) => { const r = runs[runs.length-1]; if (r && r.side === s.side) r.b = (i + 1) / w.steps.length; else runs.push({ side: s.side, a: i / w.steps.length, b: (i + 1) / w.steps.length }); });
+  const bar = (r, cls) => { const e = el("i", { className: cls || "", title: `${clock(trip.start + r.a * trip.mins * 6e4)} to ${clock(trip.start + r.b * trip.mins * 6e4)}` }); e.style.left = r.a * 100 + "%"; e.style.width = (r.b - r.a) * 100 + .15 + "%"; return e; };
+  for (const s of ["L", "R"]) $("lane" + s).replaceChildren(...runs.filter(r => r.side === s || r.side === "night").map(r => bar(r, r.side === "night" ? "night" : "")));
+  $("nightKey").hidden = !w.night;
+  $("ticks").replaceChildren(...[0, .5, 1].map(f => { const s = el("span", { textContent: clock(trip.start + f * trip.mins * 6e4) }); s.style.left = f * 100 + "%"; s.style.transform = `translateX(${-f * 100}%)`; return s; }));
+  // Fold flickers under 2% of the trip into their neighbours for the written list.
+  const tidy = []; for (const r of runs) { const p = tidy[tidy.length-1]; if (p && (p.side === r.side || r.b - r.a < .02)) p.b = r.b; else tidy.push({ ...r }); }
+  const SAY = { L: "Sun on the left", R: "Sun on the right", none: "Sun ahead, behind or overhead", night: "Dark outside" };
+  $("steps").replaceChildren(...tidy.map(r => el("li", {}, el("b", { textContent: `${clock(trip.start + r.a * trip.mins * 6e4)} to ${clock(trip.start + r.b * trip.mins * 6e4)}` }), el("span", { textContent: SAY[r.side] }))));
+  $("lenOut").textContent = dur(trip.mins); $("basis").textContent = trip.note; $("out").hidden = false;
+  trip.say = pick ? `sit on the ${name[pick]}` : "either side is fine";
+}
+const startMs = () => { const v = $("when").value; if (!v) return NaN; const u = Date.parse(v + (v.length === 16 ? ":00Z" : "Z")); return u - tzOffset(u - tzOffset(u, A.tz) * 6e4, A.tz) * 6e4; };   // clock time at the starting place
+function fail(t, id) { $("err").textContent = t; $("err").hidden = false; if (id) $(id).focus(); }
+let busy = 0;
+async function find(scroll = true, mins) {
+  $("err").hidden = true;
+  if (!A) return fail("Pick a starting place from the list.", "from");
+  if (!B) return fail("Pick a destination from the list.", "to");
+  if (KM([A.lat, A.lng], [B.lat, B.lng]) < .5) return fail("Those two places are the same. Pick a different destination.", "to");
+  const start = startMs(); if (!Number.isFinite(start)) return fail("Choose when you're leaving.", "when");
+  const id = ++busy, mode = val("mode"); $("go").disabled = true; $("go").textContent = "Checking the route…";
+  const r = await plan(A, B, mode);
+  if (id !== busy) return;
+  $("go").disabled = false; $("go").textContent = "Find my side";
+  trip = { ...r, mode, start, mins: Math.max(5, Math.round(r.mins / 5) * 5) };
+  $("len").min = Math.max(5, Math.round(trip.mins * .5 / 5) * 5); $("len").max = Math.round(trip.mins * 2.2 / 5) * 5;
+  if (mins) trip.mins = clamp(mins, +$("len").min, +$("len").max);
+  $("len").value = trip.mins; render();
+  if (scroll) { $("sign").scrollIntoView({ behavior: "smooth", block: "start" }); $("sign").focus({ preventScroll: true }); }
+}
+$("form").onsubmit = e => { e.preventDefault(); find(); };
+$("len").oninput = e => { trip.mins = +e.target.value; render(); };
+document.querySelectorAll("[name=want]").forEach(r => { r.onchange = () => { if (trip) render(); }; });
+document.querySelectorAll("[name=mode]").forEach(r => { r.onchange = () => { if (trip && A && B) find(false); }; });
+$("when").onchange = () => { if (trip && A) { const s = startMs(); if (Number.isFinite(s)) { trip.start = s; render(); } } };
+placeSearch($("from"), $("fromHits"), p => { A = p; if (!B) $("to").focus(); }); placeSearch($("to"), $("toHits"), p => { B = p; });
+$("from").addEventListener("input", () => { A = null; }); $("to").addEventListener("input", () => { B = null; });
+$("here").onclick = async () => { $("from").placeholder = "Finding you…"; try { A = await locate(); $("from").value = A.name; $("fromHits").replaceChildren(); } catch (e) { fail("Your browser didn't share a location. Type a place instead.", "from"); } $("from").placeholder = "Town or city"; };
+$("swap").onclick = () => { [A, B] = [B, A]; const t = $("from").value; $("from").value = $("to").value; $("to").value = t; $("fromHits").replaceChildren(); $("toHits").replaceChildren(); if (trip && A && B) find(false); };
+const place = p => [+p.lat.toFixed(3), +p.lng.toFixed(3), p.name, p.tz];
+$("shareBtn").onclick = () => share("ShadySeat", `${A.name} to ${B.name} by ${trip.mode}, leaving ${clock(trip.start)}: ${trip.say}${val("want") === "sun" ? " for sun" : pick0() }.`, { a: place(A), b: place(B), m: trip.mode, w: $("when").value, s: val("want"), d: trip.mins });
+const pick0 = () => trip.say.startsWith("sit") ? " for shade" : "";
+/* Default: the next half hour, in local time. */
+const next = new Date(Math.ceil(Date.now() / 18e5) * 18e5); $("when").value = new Date(+next - next.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+function fromLink() {
+  const m = location.hash.match(/^#r=(.+)/); if (!m) return;
+  try {                                                             // links are untrusted: check everything
+    const d = unpack(m[1]), P = v => { const p = { lat: v[0], lng: v[1], name: String(v[2]).slice(0, 60), tz: goodTZ(v[3]) }; if (!okPlace(p)) throw new Error("bad place"); return p; };
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.w) || !["bus","car","train","flight"].includes(d.m)) throw new Error("bad trip");
+    A = P(d.a); B = P(d.b); $("from").value = A.name; $("to").value = B.name; $("when").value = d.w;
+    document.querySelector(`[name=mode][value=${d.m}]`).checked = true; document.querySelector(`[name=want][value=${d.s === "sun" ? "sun" : "shade"}]`).checked = true;
+    find(true, Number.isFinite(d.d) ? d.d : 0);
+  } catch (e) { toast("That link is incomplete. Ask for it again"); }
+}
+addEventListener("hashchange", fromLink); fromLink();
+})();
+</script>
+</body>
+</html>

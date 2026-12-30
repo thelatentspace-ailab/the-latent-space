@@ -6,7 +6,7 @@ import "../styles/products.css";
 export default function Products() {
   return (
     <div className="page products-page">
-      <link rel="prefetch" href="/products/sunpointer" as="document" />
+      {PRODUCTS.filter((product) => product.standalone).map((product) => <link key={product.id} rel="prefetch" href={product.route} as="document" />)}
       <div className="container">
         <SectionReveal className="reveal-stagger products-page-heading">
           <span className="section-label">THE LATENT SPACE · PRODUCT LAB</span>
@@ -18,8 +18,8 @@ export default function Products() {
             <article className={`product-card card reveal${product.standalone ? " product-card--open" : ""}`} key={product.id}>
               <div className="product-card-art" aria-hidden="true">
                 <span className="product-card-art-index">{product.number.replace("PRODUCT ", "")}</span>
-                <span className="product-card-art-shield">{product.id === "project-lens" ? "◉" : product.id === "tabsift" ? "↗" : product.id === "harnesslab" ? "⌘" : product.id === "tracemind" ? "◈" : product.id === "sunpointer" ? "☼" : "⌖"}</span>
-                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : product.id === "tracemind" ? "TRACE → GRAPH → FINDING" : product.id === "sunpointer" ? "SUN → MOON → LIVE SKY" : "UNTRUSTED INPUT → REVIEW"}</span>
+                <span className="product-card-art-shield">{product.icon ? product.icon : product.id === "project-lens" ? "◉" : product.id === "tabsift" ? "↗" : product.id === "harnesslab" ? "⌘" : product.id === "tracemind" ? "◈" : product.id === "sunpointer" ? "☼" : "⌖"}</span>
+                <span className="product-card-art-label">{product.artLabel ? product.artLabel : product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : product.id === "tracemind" ? "TRACE → GRAPH → FINDING" : product.id === "sunpointer" ? "SUN → MOON → LIVE SKY" : "UNTRUSTED INPUT → REVIEW"}</span>
               </div>
               <div className="product-card-body">
                 <div className="product-badges"><span className="product-live-dot" /> {product.status}<span>·</span>{product.category}</div>

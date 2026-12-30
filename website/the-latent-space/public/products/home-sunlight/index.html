@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Sunlight Check: how much sun does a room really get?</title>
+<meta name="description" content="Trace the sky you can see from a window and get hours of direct sun for every month, before you rent, buy or place a plant.">
+<meta name="theme-color" content="#e8eef1">
+<link rel="canonical" href="https://thelatentspace.dev/products/home-sunlight">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Home Sunlight Check">
+<meta property="og:description" content="Find out how much direct sun a room gets in every month of the year, from one visit.">
+<meta property="og:url" content="https://thelatentspace.dev/products/home-sunlight">
+<!-- Home Sunlight Check by The Latent Space. One file, no backend, no tracking. The camera picture is only
+     shown on screen: it is never recorded or sent. The only network call is the optional city search. -->
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;background:#111a22;color:#fff;padding:12px 20px;border-radius:99px;font-size:15px;white-space:nowrap}
+.hits:empty{display:none}
+.hits button{display:block;width:100%;min-height:46px;text-align:left;padding:10px 12px;border-top:1px solid var(--line);font-size:15px}
+.hits p{padding:11px 12px;font-size:14.5px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+:root{--ink:#17262f;--soft:#51646f;--line:#cbd6dc;--wall:#e8eef1;--card:#fff;--sun:#f0a202;--deep:#1f4a5c;color-scheme:light}
+body{background:var(--wall);color:var(--ink);font:400 16.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--deep);outline-offset:3px;border-radius:8px}
+.wrap{max-width:560px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 18px 48px}
+.top{display:flex;justify-content:space-between;min-height:44px;align-items:center}
+.top a,.link{color:var(--soft);font-size:15px;min-height:44px;display:inline-flex;align-items:center;text-underline-offset:4px;text-decoration:underline;text-decoration-color:var(--line);padding:0}
+h1{font-size:clamp(33px,9.4vw,46px);line-height:1.06;letter-spacing:-.03em;text-wrap:balance}
+h2{font-size:21px;letter-spacing:-.01em;line-height:1.25;margin-bottom:10px}
+p{text-wrap:pretty}.soft{color:var(--soft)}
+.btn{display:block;width:100%;min-height:56px;border-radius:14px;font-weight:650;font-size:17.5px;background:var(--deep);color:#fff;padding:0 18px}
+.btn.alt{background:none;box-shadow:inset 0 0 0 1.5px var(--deep);color:var(--deep)}
+.btn:active{transform:scale(.985)}
+section.block{border-top:1px solid var(--line);padding:24px 0 4px;margin-top:24px}
+
+/* Hero: one window, one patch of light crossing the floor through the day */
+.room{position:relative;height:210px;margin:10px 0 26px;border-radius:18px;overflow:hidden;background:linear-gradient(#d6e0e5 66%,#b9a287 66%)}
+.room .win{position:absolute;left:50%;top:22px;width:124px;height:98px;margin-left:-62px;border:7px solid #fff;background:linear-gradient(90deg,#fff 0 0) center/5px 100% no-repeat,linear-gradient(#7cc0ee,#d4edfb);box-shadow:0 2px 0 #b8c6cd}
+.room .beam{position:absolute;left:50%;top:140px;width:150px;height:62px;margin-left:-75px;background:linear-gradient(90deg,transparent 48.5%,#b9a287 48.5% 51.5%,transparent 51.5%),#ffd98a;mix-blend-mode:screen;opacity:.85;animation:beam 9s ease-in-out infinite alternate}
+.room .disc{position:absolute;left:50%;top:40px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#ffd23f;animation:disc 9s ease-in-out infinite alternate}
+@keyframes beam{from{transform:translateX(85px) skewX(48deg)}to{transform:translateX(-85px) skewX(-48deg)}}
+@keyframes disc{from{transform:translate(-38px,34px)}50%{transform:translate(0,0)}to{transform:translate(38px,34px)}}
+
+/* Trace: camera behind, drawing on top */
+#trace{position:fixed;inset:0;background:linear-gradient(#5b9fd3,#cfe6f4 49.8%,#75857a 50%,#59685f);color:#fff;z-index:10;overflow:hidden;-webkit-user-select:none;user-select:none}
+#trace video,#trace canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#trace .bar{position:absolute;left:0;right:0;padding:12px 16px;z-index:2;background:rgba(10,24,32,.78)}
+#trace .bar.up{top:0;padding-top:calc(10px + env(safe-area-inset-top));display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+#trace .bar.up p{font-size:16px;font-weight:600;line-height:1.35;max-width:30ch}
+#trace .bar.up button{min-height:44px;font-weight:600;flex:none}
+#trace .bar.down{bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:10px;align-items:center}
+#trace .bar.down button{min-height:56px;border-radius:14px;font-weight:650;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+#trace .bar.down button:disabled{opacity:.4}
+#trace #mark{background:#ffd23f;color:#17262f;box-shadow:none;font-size:18px}
+#trace #align{grid-column:1/-1;min-height:40px;box-shadow:none;font-size:14.5px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+
+/* Report */
+.answer{margin:8px 0 4px}
+.answer strong{display:block;font-size:clamp(60px,19vw,88px);line-height:1;letter-spacing:-.045em;font-weight:700}
+.answer strong small{font-size:.36em;letter-spacing:-.01em;font-weight:650;margin-left:.25em}
+.suns{display:flex;gap:6px;align-items:center;font-size:21px;font-weight:650;margin:10px 0 14px}
+.suns i{width:19px;height:19px;border-radius:50%;box-shadow:inset 0 0 0 2px #b77b00}
+.suns i.on{background:var(--sun)}
+.suns span{margin-left:8px}
+.facts{padding-left:20px}.facts li{margin:6px 0}
+.grid{display:grid;grid-template-columns:34px 1fr 52px;gap:2px 8px;font-size:13px;align-items:center;font-variant-numeric:tabular-nums}
+.grid .cells{display:grid;grid-template-columns:repeat(30,1fr);gap:1px;height:22px}
+.grid .cells i{background:#dbe3e7;border-radius:2px}
+.grid .val{text-align:right;font-weight:650}
+.grid .axis{position:relative;height:18px;color:var(--soft)}
+.grid .axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.grid .head{color:var(--soft);text-align:right}
+#tip{min-height:24px;font-size:14.5px;margin-top:8px;color:var(--soft)}
+.key{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--soft);margin-bottom:10px}
+.key i{width:16px;height:12px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips span{background:#dcebdf;color:#173f25;border-radius:99px;padding:6px 14px;font-size:15px}
+input[type=range]{width:100%;height:34px;accent-color:var(--deep)}
+input[type=text]{width:100%;height:50px;border-radius:12px;border:1.5px solid #8fa1ab;padding:0 14px;background:#fff}
+.save{display:grid;grid-template-columns:1fr auto;gap:10px}
+.save .btn{width:auto}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.acts .btn{font-size:16px;padding:0 8px}
+table{width:100%;border-collapse:collapse;font-size:15.5px}
+th{text-align:left;font-weight:500;color:var(--soft);font-size:13.5px;padding:4px 0}
+td{border-top:1px solid var(--line);padding:4px 0;height:50px}
+td:nth-child(2){font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+td button{min-height:44px;text-align:left}td:first-child button{font-weight:650;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;overflow-wrap:anywhere}
+td:last-child{text-align:right}td:last-child button{color:var(--soft);font-size:14px}
+dialog{margin:auto;width:min(calc(100% - 28px),440px);max-height:92dvh;border:0;border-radius:20px;padding:22px;color:var(--ink)}
+dialog::backdrop{background:rgba(10,24,32,.6)}
+dialog fieldset{border:0;padding:0;margin:14px 0 0}
+dialog legend,dialog label.l{font-weight:650;font-size:15.5px;display:flex;justify-content:space-between;width:100%;padding:0 0 6px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opts label{position:relative;display:grid;place-items:center;text-align:center;min-height:52px;border-radius:12px;box-shadow:inset 0 0 0 1.5px #a9b8c0;font-size:14.5px;line-height:1.2;padding:6px;cursor:pointer}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.opts label:has(:checked){background:var(--deep);color:#fff;box-shadow:none}
+.opts label:has(:focus-visible){outline:3px solid var(--deep);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="wrap" id="start">
+  <div class="top"><a href="/products">← The Latent Space</a></div>
+  <div class="room" aria-hidden="true"><div class="win"></div><div class="disc" style="z-index:1"></div><div class="beam"></div></div>
+  <h1>How much sun does this room really get?</h1>
+  <p class="soft" style="margin:14px 0 22px">Stand where the light matters: the bed, the desk, the plant shelf. Trace the sky you can see through the window, and get direct sun for every month of the year.</p>
+  <button class="btn" id="goTrace">Trace my window</button>
+  <button class="btn alt" id="goDescribe" style="margin-top:10px">Describe it instead</button>
+  <p class="soft" style="font-size:14.5px;margin-top:14px">Uses your camera, compass and location. The camera picture stays on your phone and is never saved.</p>
+  <section class="block" id="savedStart" hidden><h2>Your saved spots</h2><div data-saved></div></section>
+</main>
+
+<div id="trace" hidden>
+  <video id="cam" playsinline muted autoplay></video><canvas id="ink"></canvas>
+  <div class="bar up"><p id="say" aria-live="polite"></p><button id="traceClose">Close</button></div>
+  <div class="bar down">
+    <button id="align" hidden>Path looks off? Aim the cross at the real sun and tap here</button>
+    <button id="undo" disabled>Undo</button><button id="mark" disabled>Mark</button><button id="finish" disabled>Finish</button>
+  </div>
+</div>
+
+<main class="wrap" id="report" hidden>
+  <div class="top"><a href="/products/home-sunlight" id="again">← Check another spot</a><button class="link" id="placeBtn"></button></div>
+  <p class="soft" id="rName" style="margin-top:8px"></p>
+  <div class="answer"><strong><span id="rHours"></span><small>hours a day</small></strong></div>
+  <div class="suns" id="rSuns"></div>
+  <ul class="facts" id="rFacts"></ul>
+
+  <section class="block"><h2>When the sun comes in</h2>
+    <div class="key"><i style="background:var(--sun)"></i>Direct sun <i style="background:#dbe3e7;margin-left:10px"></i>None <span style="margin-left:auto">Hours a day</span></div>
+    <div class="grid" id="chart"></div><p id="tip" aria-live="polite">Tap a month for its times.</p>
+  </section>
+  <section class="block"><h2>What will grow here</h2><p id="rPlants"></p><div class="chips" id="rChips"></div></section>
+  <section class="block"><h2>Fine-tune the direction</h2>
+    <p class="soft" style="font-size:15px">Metal and electronics can throw a phone compass off. If you know the window faces another way, turn it here.</p>
+    <input type="range" id="turn" min="-60" max="60" step="1" aria-label="Turn the window direction"><p id="turnOut" style="font-weight:650"></p>
+  </section>
+  <section class="block"><h2>Keep and compare</h2>
+    <div class="save"><input type="text" id="spot" maxlength="40" placeholder="Name, e.g. Flat A bedroom" aria-label="Name this spot"><button class="btn" id="save">Save</button></div>
+    <div class="acts"><button class="btn alt" id="shareBtn">Share report</button><button class="btn alt" id="addWin">Add a window</button></div>
+    <div data-saved style="margin-top:18px"></div>
+    <p class="soft" style="font-size:14px;margin-top:14px">A shared link includes the location to about 1 km.</p>
+  </section>
+  <section class="block"><p class="soft" style="font-size:14.5px">These are clear-sky hours for the exact spot you traced from. Cloudy days get less, and a metre closer to the window can get much more.</p></section>
+</main>
+
+<dialog id="descDlg" aria-labelledby="dT"><form method="dialog" id="descForm">
+  <h2 id="dT">Describe the window</h2><p class="soft" id="dMsg" style="font-size:15px" hidden></p>
+  <fieldset><label class="l" for="face"><span>Looking out, you face</span><span id="faceOut"></span></label><input type="range" id="face" min="0" max="345" step="15" value="90"></fieldset>
+  <fieldset><legend>Where is your spot?</legend><div class="opts"><label><input type="radio" name="d" value="0.35">At the window</label><label><input type="radio" name="d" value="1" checked>1 metre in</label><label><input type="radio" name="d" value="2.5">Middle of room</label></div></fieldset>
+  <fieldset><legend>Window size</legend><div class="opts"><label><input type="radio" name="w" value="0.7,0.9,1.9">Small</label><label><input type="radio" name="w" value="1.4,0.9,2.1" checked>Normal</label><label><input type="radio" name="w" value="2.6,0.1,2.2">Balcony door</label></div></fieldset>
+  <fieldset><legend>What's outside?</legend><div class="opts"><label><input type="radio" name="o" value="4" checked>Open view</label><label><input type="radio" name="o" value="22">Trees or low roofs</label><label><input type="radio" name="o" value="48">Building close by</label></div></fieldset>
+  <button class="btn" style="margin-top:20px" value="ok">Show my sunlight</button><button class="link" style="width:100%;justify-content:center" value="no" formnovalidate>Cancel</button>
+</form></dialog>
+<dialog id="placeDlg" aria-labelledby="pT">
+  <h2 id="pT">Where is this home?</h2><p class="soft" style="font-size:15px;margin-bottom:12px" id="pMsg">Search for the town or city. That's close enough.</p>
+  <input type="text" id="pq" autocomplete="off" placeholder="City, or 12.97, 77.59" aria-label="City or coordinates"><div class="hits" id="ph"></div>
+  <button class="btn alt" id="pGeo" style="margin-top:14px">Use my location</button><button class="link" id="pClose" style="width:100%;justify-content:center">Cancel</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+/*! SunCalc 2.1.4, https://github.com/mourner/suncalc
+Copyright (c) 2026, Volodymyr Agafonkin. All rights reserved.
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
+var SunCalc=(()=>{var S=Object.defineProperty;var _=Object.getOwnPropertyDescriptor;var $=Object.getOwnPropertyNames;var n0=Object.prototype.hasOwnProperty;var t0=(o,n)=>{for(var t in n)S(o,t,{get:n[t],enumerable:!0})},o0=(o,n,t,i)=>{if(n&&typeof n=="object"||typeof n=="function")for(let s of $(n))!n0.call(o,s)&&s!==t&&S(o,s,{get:()=>n[s],enumerable:!(i=_(n,s))||i.enumerable});return o};var e0=o=>o0(S({},"__esModule",{value:!0}),o);var p0={};t0(p0,{getPosition:()=>W,getTimes:()=>Y});var{PI:D,sin:d,cos:c,tan:U,asin:G,atan2:B,acos:s0,sqrt:c0,abs:b,round:K,floor:r0}=Math,a=D/180,P=1e3*60*60*24,Q=2440588,J=2451545;function I(o){return new Date((o+.5-Q)*P)}function q(o){return o.valueOf()/P-.5+Q-J}function i0(o){let n=2e3+o/365.2425,t;return n<1920?(t=n-1900,-2.79+t*(1.494119+t*(-.0598939+t*(.0061966-t*197e-6)))):n<1941?(t=n-1920,21.2+t*(.84493+t*(-.0761+t*.0020936))):n<1961?(t=n-1950,29.07+t*(.407+t*(-1/233+t/2547))):n<1986?(t=n-1975,45.45+t*(1.067+t*(-1/260-t/718))):n<2005?(t=n-2e3,63.86+t*(.3345+t*(-.060374+t*(.0017275+t*(651814e-9+t*2373599e-11))))):n<2050?(t=n-2e3,62.92+t*(.32217+t*.005589)):(t=(n-1820)/100,-20+32*t*t-.5628*(2150-n))}function x(o){return o+i0(o)/86400}function u0(o,n,t){return(B(d(o),c(o)*d(n)-U(t)*c(n))/a+540)%360}function V(o,n,t){return G(d(n)*d(t)+c(n)*c(t)*c(o))}function F(o,n){return a*(280.46061837+360.98564736629*o)-n}function a0(o){return o<0&&(o=0),2967e-7/U(o+.00312536/(o+.08901179))}function y(o){let n=o/36525,t=a*(280.46646+n*(36000.76983+n*3032e-7)),i=a*(357.52911+n*(35999.05029-n*1537e-7)),s=d(i),f=c(i),r=a*((1.914602-n*(.004817+n*14e-6))*s+(.019993-101e-6*n)*2*s*f+289e-6*s*(3-4*s*s)),l=a*(125.04-1934.136*n),e=t+r-a*(.00569+.00478*d(l)),m=a*(23.439291-n*(.0130042+n*(16e-8-n*504e-9)))+a*.00256*c(l);return{ra:B(c(m)*d(e),c(e)),dec:G(d(m)*d(e)),lon:e}}function W(o,n,t){let i=a*-t,s=a*n,f=q(o),r=y(x(f)),l=F(f,i)-r.ra,e=V(l,s,r.dec);return{azimuth:u0(l,s,r.dec),altitude:(e+a0(e))/a}}var R=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];var d0=9e-4;function f0(o){return-2.076*c0(o)/60}function l0(o){return o-2*D*K(o/(2*D))}function j(o,n){for(let t=0;t<3;t++){let i=l0(F(o,n)-y(x(o)).ra);o-=i/(2*D)}return o}function z(o,n,t,i,s,f,r,l,e){let m=d(o),N=i<s;if(!((i-m)*(s-m)<=0))return NaN;let M=(m-d(l)*d(e))/(c(l)*c(e)),H=M<=-1?D:M>=1?0:s0(M),u=f+(N?-H:H)/(2*D),w=t-n;for(;;){let T=y(x(u)),v=F(u,r)-T.ra,p=c(l)*c(T.dec),A=d(l)*d(T.dec)+p*c(v)-m;A<0===N?n=u:t=u;let h=A/(2*D*p*d(v));if(u+h>n&&u+h<t&&b(h)<=b(w)/2){if(w=h,u+=h,b(h)<1e-5)return u}else if(w=(t-n)/2,u=n+w,t-n<1e-8)return u}}function X(o,n){let t=n*6e4;return r0((o.valueOf()+t)/P)*P-t}function m0(o,n,t){let i=t===void 0?o.valueOf():X(o,t)+P/2,s=d0+n/(2*D);return j(K(q(i)-s)+s,n)}function Y(o,n,t,i=0,s){let f=a*-t,r=a*n,l=f0(i),e=m0(o,f,s),m=y(x(e)).dec,N=c(r-m),M=-c(r+y(x(e-.5)).dec),H=-c(r+y(x(e+.5)).dec),u=s===void 0?e-.5:q(X(o,s)),w=u+1,T=u<e-.5,v=w>e+.5,p=T?j(e-1,f):v?j(e+1,f):e,A=p===e?m:y(x(p)).dec,h=c(r-A),g={solarNoon:I(e+J),nadir:I((v&&p-.5<w?p:e)-.5+J)};for(let[k,C,Z]of R){let E=(k+l)*a,L=z(E,e-.5,e,M,N,e,f,r,m),O=z(E,e,e+.5,N,H,e,f,r,m);v&&!(L>=u)&&(L=z(E,e+.5,p,H,h,p,f,r,A)),T&&!(O<w)&&(O=z(E,p,e-.5,h,M,p,f,r,A)),g[C]=L>=u&&L<w?I(L+J):null,g[Z]=O>=u&&O<w?I(O+J):null}if(g.sunrise===null&&g.sunset===null){let k=V(0,r,m),C=(R[0][0]+l)*a;g.alwaysUp=k>C,g.alwaysDown=k<=C}return g}var h0=new Int32Array([0,0,1,0,6288774,-20905355,2,0,-1,0,1274027,-3699111,2,0,0,0,658314,-2955968,0,0,2,0,213618,-569925,0,1,0,0,-185116,48888,0,0,0,2,-114332,-3149,2,0,-2,0,58793,246158,2,-1,-1,0,57066,-152138,2,0,1,0,53322,-170733,2,-1,0,0,45758,-204586,0,1,-1,0,-40923,-129620,1,0,0,0,-34720,108743,0,1,1,0,-30383,104755,2,0,0,-2,15327,10321,0,0,1,2,-12528,0,0,0,1,-2,10980,79661,4,0,-1,0,10675,-34782,0,0,3,0,10034,-23210,4,0,-2,0,8548,-21636,2,1,-1,0,-7888,24208,2,1,0,0,-6766,30824,1,0,-1,0,-5163,-8379,1,1,0,0,4987,-16675,2,-1,1,0,4036,-12831,2,0,2,0,3994,-10445,4,0,0,0,3861,-11650,2,0,-3,0,3665,14403,0,1,-2,0,-2689,-7003,2,0,-1,2,-2602,0,2,-1,-2,0,2390,10056,1,0,1,0,-2348,6322,2,-2,0,0,2236,-9884,0,1,2,0,-2120,5751,0,2,0,0,-2069,0,2,-2,-1,0,2048,-4950,2,0,1,-2,-1773,4130,2,0,0,2,-1595,0,4,-1,-1,0,1215,-3958,0,0,2,2,-1110,0,3,0,-1,0,-892,3258,2,1,1,0,-810,2616,4,-1,-2,0,759,-1897,0,2,-1,0,-713,-2117,2,2,-1,0,-700,2354,2,1,-2,0,691,0,2,-1,0,-2,596,0,4,0,1,0,549,-1423,0,0,4,0,537,-1117,4,-1,0,0,520,-1571,1,0,-2,0,-487,-1739,2,1,0,-2,-399,0,0,0,2,-2,-381,-4421,1,1,1,0,351,0,3,0,-2,0,-340,0,4,0,-3,0,330,0,2,-1,2,0,327,0,0,2,1,0,-323,1165,1,1,-1,0,299,0,2,0,3,0,294,0,2,0,-1,-2,0,8752]),D0=new Int32Array([0,0,0,1,5128122,0,0,1,1,280602,0,0,1,-1,277693,2,0,0,-1,173237,2,0,-1,1,55413,2,0,-1,-1,46271,2,0,0,1,32573,0,0,2,1,17198,2,0,1,-1,9266,0,0,2,-1,8822,2,-1,0,-1,8216,2,0,-2,-1,4324,2,0,1,1,4200,2,1,0,-1,-3359,2,-1,-1,1,2463,2,-1,0,1,2211,2,-1,-1,-1,2065,0,1,-1,-1,-1870,4,0,-1,-1,1828,0,1,0,1,-1794,0,0,0,3,-1749,0,1,-1,1,-1565,1,0,0,1,-1491,0,1,1,1,-1475,0,1,1,-1,-1410,0,1,0,-1,-1344,1,0,0,-1,-1335,0,0,3,1,1107,4,0,0,-1,1021,4,0,-1,1,833,0,0,1,-3,777,4,0,-2,1,671,2,0,0,-3,607,2,0,2,-1,596,2,-1,1,-1,491,2,0,-2,1,-451,0,0,3,-1,439,2,0,2,1,422,2,0,-3,-1,421,2,1,-1,1,-366,2,1,0,1,-351,4,0,0,1,331,2,-1,1,1,315,2,-2,0,-1,302,0,0,1,3,-283,2,1,1,-1,-229,1,1,0,-1,223,1,1,0,1,223,0,1,-2,-1,-220,2,1,-1,-1,-220,1,0,1,1,-185,2,-1,-2,-1,181,0,1,2,1,-177,4,0,-2,-1,176,4,-1,-1,-1,166,1,0,1,-1,-164,4,0,1,-1,132,1,0,-1,-1,-119,4,-1,0,-1,115,2,-2,0,1,107]);return e0(p0);})();
+</script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const RAD = Math.PI / 180, DAY = 864e5;
+const mod360 = d => ((d % 360) + 360) % 360, signed = d => mod360(d + 180) - 180;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const deviceTZ = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const goodTZ = tz => { try { Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch (e) { return deviceTZ(); } };
+// Minutes a time zone is ahead of UTC at a given moment (handles daylight saving).
+function tzOffset(ms, tz) {
+  const p = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+    .formatToParts(new Date(ms)).forEach(x => { p[x.type] = +x.value; });
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 6e4) * 6e4) / 6e4);
+}
+async function getJSON(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try { const r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const locate = () => new Promise((ok, no) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition(p => ok({ name: "My location", lat: p.coords.latitude, lng: p.coords.longitude, tz: deviceTZ() }), no, { timeout: 8000, maximumAge: 6e5 }) : no());
+
+/* Place search: typed coordinates work offline, names go to Open-Meteo's free geocoder. */
+function placeSearch(input, list, onPick) {
+  let timer = 0, run = 0, hits = [];
+  const pick = p => { list.replaceChildren(); hits = []; input.value = p.name; onPick(p); };
+  const show = (items, msg) => { hits = items; list.replaceChildren(...items.map(p => el("button", { type: "button", onclick: () => pick(p) }, el("b", { textContent: p.name }), " " + p.detail)), ...(msg ? [el("p", { textContent: msg })] : [])); };
+  input.addEventListener("input", () => {
+    clearTimeout(timer); const q = input.value.trim(), id = ++run;
+    const m = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+    if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) return show([{ name: `${+m[1]}, ${+m[2]}`, detail: "Use these coordinates", lat: +m[1], lng: +m[2], tz: deviceTZ() }]);
+    if (q.length < 2) return show([]);
+    timer = setTimeout(async () => {
+      try {
+        const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en`);
+        if (id !== run) return;
+        show((j.results || []).map(r => ({ name: r.name, detail: [r.admin1, r.country].filter(Boolean).join(", "), lat: r.latitude, lng: r.longitude, tz: goodTZ(r.timezone) })), j.results ? "" : "No match. Check the spelling or try a bigger town nearby.");
+      } catch (e) { if (id === run) show([], "Search isn't reachable. Type coordinates instead, such as 12.97, 77.59."); }
+    }, 260);
+  });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && hits.length) { e.preventDefault(); pick(hits[0]); } });
+}
+/* Shared links carry the whole report after the #, which browsers never send to a server. */
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
+let toastTimer = 0;
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3200); }
+async function share(title, text, data) {
+  const url = location.origin + location.pathname + "#r=" + pack(data);
+  if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Link copied"); } catch (e) { prompt("Copy this link", url); }
+}
+const okPlace = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
+const POINTS = ["north","north-east","east","south-east","south","south-west","west","north-west"], dirName = d => POINTS[Math.round(mod360(d) / 45) % 8];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+// World axes: x east, y north, z up.
+const aim = (az, alt) => [Math.sin(az*RAD)*Math.cos(alt*RAD), Math.cos(az*RAD)*Math.cos(alt*RAD), Math.sin(alt*RAD)];
+const azAlt = v => [mod360(Math.atan2(v[0], v[1]) / RAD), Math.asin(clamp(v[2], -1, 1)) / RAD];
+
+/* A report is a place plus one or more "openings": outlines of visible sky, as [azimuth, altitude] points. */
+let R = { loc: null, open: [], turn: 0, name: "" };
+
+/* ======================================================================
+   MATHS: is the sun inside the traced outline?
+   Each outline is flattened with a stereographic projection around its own
+   centre, which stays well behaved even for a balcony's half-sky. Edges are
+   subdivided along great circles first, so long edges keep their true shape.
+   ====================================================================== */
+function flatten(points) {
+  const v = points.map(p => aim(p[0], p[1])), c = unit(v.reduce((a, b) => a.map((x, i) => x + b[i]), [0, 0, 0]));
+  const x = unit(cross(c, Math.abs(c[2]) > .95 ? [0, 1, 0] : [0, 0, 1])), y = cross(x, c);
+  const flat = p => { const k = 1 + dot(p, c); return k < .02 ? null : [dot(p, x) / k, dot(p, y) / k]; };
+  let ring = v; const f = v.map(flat);
+  if (f.every(Boolean) && crosses(f)) ring = v.map((p, i) => [Math.atan2(f[i][1], f[i][0]), p]).sort((a, b) => a[0] - b[0]).map(a => a[1]);   // tapped out of order
+  const poly = [];
+  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; for (let k = 0; k < 8; k++) { const q = flat(unit(a.map((q, j) => mix(q, b[j], k / 8)))); if (q) poly.push(q); } });
+  return p => {
+    const q = flat(p); if (!q) return false;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  };
+}
+function crosses(p) {
+  const side = (a, b, c) => Math.sign((b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])), n = p.length;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const a = p[i], b = p[(i+1)%n], c = p[j], d = p[(j+1)%n];
+    if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) return true;
+  }
+  return false;
+}
+/* Sun positions for three days in every month, every 5 minutes. Computed once per place, so
+   turning the window with the slider re-scores instantly. */
+let samples = null, samplesKey = "";
+function sunSamples(loc) {
+  const year = new Date().getFullYear(), key = [loc.lat, loc.lng, loc.tz, year].join();
+  if (key === samplesKey) return samples;
+  samples = []; samplesKey = key;
+  for (let m = 0; m < 12; m++) for (const d of [6, 16, 26]) {
+    const mid = Date.UTC(year, m, d) - tzOffset(Date.UTC(year, m, d, 12), loc.tz) * 6e4;       // local midnight
+    for (let k = 0; k < 288; k++) {
+      const p = SunCalc.getPosition(new Date(mid + k * 3e5), loc.lat, loc.lng);
+      if (p.altitude > .3) samples.push([m, k, p.azimuth, p.altitude]);
+    }
+  }
+  return samples;
+}
+const LO = 5, HI = 20;                                              // chart shows 5 AM to 8 PM in half hours
+function analyse(r) {
+  const tests = r.open.map(flatten), slots = Array.from({ length: 12 }, () => new Float32Array(288));
+  for (const [m, k, az, alt] of sunSamples(r.loc)) { const v = aim(az - r.turn, alt); if (tests.some(t => t(v))) slots[m][k] += 1 / 3; }
+  const sum = (a, from = 0, to = 288) => { let s = 0; for (let k = from; k < to; k++) s += a[k]; return s / 12; };
+  const hours = slots.map(a => sum(a)), avg = hours.reduce((a, b) => a + b) / 12;
+  return { slots, hours, avg, part: (a, b) => slots.reduce((s, x) => s + sum(x, a * 12, b * 12), 0) / 12, sum };
+}
+const LEVELS = [[.4, 0, "Almost no direct sun"], [1.5, 1, "A little sun"], [3, 2, "Some sun"], [4.5, 3, "Good sun"], [6, 4, "Bright"], [99, 5, "Full sun"]];
+const level = avg => LEVELS.find(l => avg < l[0]);
+const fmtH = h => h < .05 ? "0" : h < 9.95 ? h.toFixed(1).replace(/\.0$/, "") : String(Math.round(h));
+const clockAt = k => { const m = Math.round(k * 5) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+function spans(a) { const out = []; let s = -1; for (let k = 0; k <= 288; k++) { const on = k < 288 && a[k] > .5; if (on && s < 0) s = k; if (!on && s >= 0) { if (k - s > 1) out.push(`${clockAt(s)} to ${clockAt(k)}`); s = -1; } } return out; }
+
+/* ======================================================================
+   REPORT
+   ====================================================================== */
+const PLANTS = [[.8, "Shade lovers that cope with little direct sun:", ["Snake plant", "ZZ plant", "Money plant (pothos)", "Cast-iron plant"]], [2.5, "Plants that like bright rooms and gentle sun:", ["Peace lily", "Boston fern", "Spider plant", "Areca palm"]],
+  [4.5, "Leafy herbs and greens should do well:", ["Mint", "Coriander", "Spinach", "Lettuce"]], [99, "Enough for flowers, fruit and most herbs:", ["Tulsi", "Chilli", "Tomato", "Marigold", "Rose"]]];
+let A = null;
+function render() {
+  A = analyse(R);
+  const lv = level(A.avg), max = Math.max(...A.hours), min = Math.min(...A.hours), hi = A.hours.indexOf(max), lo = A.hours.indexOf(min);
+  $("rName").textContent = R.name || "This spot"; $("placeBtn").textContent = R.loc.name;
+  $("rHours").textContent = fmtH(A.avg);
+  $("rSuns").replaceChildren(...[1,2,3,4,5].map(i => el("i", { className: i <= lv[1] ? "on" : "" })), el("span", { textContent: lv[2] }));
+  $("rSuns").setAttribute("aria-label", `${lv[1]} out of 5: ${lv[2]}`);
+  const am = A.part(0, 11), noon = A.part(11, 14), pm = A.part(14, 24), facts = [];
+  if (A.avg < .05) facts.push("The sun never crosses the sky you traced. You'll have daylight here, but no direct sun.");
+  else {
+    facts.push(max - min < .5 ? "About the same all year." : `Most in ${LONG[hi]} (${fmtH(max)} h), least in ${LONG[lo]} (${fmtH(min)} h).`);
+    const top = Math.max(am, noon, pm); facts.push(top / A.avg < .55 ? "Spread through the day." : top === am ? "Mostly morning sun, which is the gentle kind." : top === noon ? "Mostly midday sun." : "Mostly afternoon sun.");
+    const lat = R.loc.lat, hot = lat < 0 ? [11, 0, 1] : lat < 30 ? [2, 3, 4] : [5, 6, 7], heat = hot.reduce((s, m) => s + A.sum(A.slots[m], 156, 288), 0) / 3;
+    if (heat >= .75) facts.push(`${fmtH(heat)} h of afternoon sun in ${MONTHS[hot[0]]} to ${MONTHS[hot[2]]}, the hot months. Plan for curtains or blinds.`);
+    const dark = A.hours.filter(h => h < .25).length; if (dark && dark < 12) facts.push(`${dark} month${dark > 1 ? "s" : ""} with almost no direct sun.`);
+  }
+  $("rFacts").replaceChildren(...facts.map(t => el("li", { textContent: t })));
+  const plant = PLANTS.find(p => A.avg < p[0]); $("rPlants").textContent = plant[1]; $("rChips").replaceChildren(...plant[2].map(t => el("span", { textContent: t })));
+
+  const c = [el("span"), axis(), el("span")];
+  A.hours.forEach((h, m) => {
+    const s = spans(A.slots[m]), say = `${LONG[m]}: ${s.length ? s.join(", ") : "no direct sun"}`;
+    const cells = el("div", { className: "cells" });
+    for (let i = 0; i < (HI - LO) * 2; i++) {
+      let v = 0; for (let k = 0; k < 6; k++) v += A.slots[m][(LO * 12) + i * 6 + k] / 6;
+      const cell = el("i"); if (v > .04) cell.style.background = `color-mix(in srgb, #f0a202 ${Math.round(25 + 75 * v)}%, #dbe3e7)`; cells.append(cell);
+    }
+    cells.tabIndex = 0; cells.setAttribute("role", "img"); cells.setAttribute("aria-label", say);
+    cells.onclick = cells.onfocus = cells.onpointerenter = () => { $("tip").textContent = say; };
+    c.push(el("span", { textContent: MONTHS[m] }), cells, el("span", { className: "val", textContent: fmtH(h) }));
+  });
+  $("chart").replaceChildren(...c); $("tip").textContent = "Tap a month for its times.";
+  $("turn").value = R.turn; turnText(); drawSaved();
+}
+function axis() { const a = el("div", { className: "axis" }); [6, 9, 12, 15, 18].forEach(h => { const s = el("span", { textContent: h === 12 ? "Noon" : `${h % 12} ${h < 12 ? "AM" : "PM"}` }); s.style.left = (h - LO) / (HI - LO) * 100 + "%"; a.append(s); }); return a; }
+const facing = () => azAlt(unit(R.open.flat().reduce((s, p) => { const v = aim(p[0] + R.turn, p[1]); return s.map((x, i) => x + v[i]); }, [0, 0, 0])))[0];
+const turnText = () => { const f = facing(); $("turnOut").textContent = `The sky you see is to the ${dirName(f)} (${Math.round(f) % 360}°)${R.turn ? `, turned ${Math.abs(R.turn)}° ${R.turn > 0 ? "right" : "left"}` : ""}`; };
+$("turn").oninput = e => { R.turn = +e.target.value; render(); };
+function show(id) { $("start").hidden = id !== "start"; $("report").hidden = id !== "report"; $("trace").hidden = id !== "trace"; }
+function openReport() { stopTrace(); show("report"); render(); scrollTo(0, 0); }
+
+/* ---------- Saved spots and sharing ---------- */
+const slim = r => ({ n: r.name, p: [+r.loc.lat.toFixed(2), +r.loc.lng.toFixed(2), r.loc.name, r.loc.tz], o: r.open.map(o => o.map(p => p.map(v => Math.round(v * 10) / 10))), t: r.turn });
+function fatten(s) {                                                // links are untrusted: check everything
+  const loc = { lat: s.p[0], lng: s.p[1], name: String(s.p[2] || "Shared place").slice(0, 60), tz: goodTZ(s.p[3]) };
+  const ok = okPlace(loc) && Array.isArray(s.o) && s.o.length > 0 && s.o.length <= 12 && s.o.every(o => Array.isArray(o) && o.length >= 3 && o.length <= 80 && o.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
+  if (!ok) throw new Error("bad report");
+  return { name: String(s.n || "").slice(0, 40), loc, open: s.o, turn: clamp(Math.round(+s.t) || 0, -60, 60) };
+}
+const KEY = "homesun.spots";
+const saved = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } };
+function drawSaved() {
+  const list = saved();
+  $("savedStart").hidden = !list.length;
+  document.querySelectorAll("[data-saved]").forEach(box => {
+    if (!list.length) return box.replaceChildren();
+    const t = el("table", {}, el("tr", {}, el("th", { textContent: "Spot" }), el("th", { textContent: "Sun a day" }), el("th", { textContent: "Rating" }), el("th")));
+    list.slice().sort((a, b) => b.avg - a.avg).forEach(s => t.append(el("tr", {},
+      el("td", {}, el("button", { textContent: s.n, onclick: () => { try { R = fatten(s); openReport(); $("spot").value = R.name; } catch (e) { toast("That spot couldn't be opened"); } } })),
+      el("td", { textContent: `${fmtH(+s.avg || 0)} h` }), el("td", { textContent: level(+s.avg || 0)[2] }),
+      el("td", {}, el("button", { textContent: "Delete", ariaLabel: `Delete ${s.n}`, onclick: () => { store(saved().filter(x => x.n !== s.n)); drawSaved(); } })))));
+    box.replaceChildren(t);
+  });
+}
+$("save").onclick = () => {
+  const n = $("spot").value.trim(); if (!n) { $("spot").focus(); return toast("Give this spot a name first"); }
+  R.name = n; const ok = store([...saved().filter(s => s.n !== n), { ...slim(R), avg: A.avg }].slice(-30));
+  $("rName").textContent = n; drawSaved(); toast(ok ? "Saved on this device" : "This browser won't let me save");
+};
+$("shareBtn").onclick = () => { R.name = $("spot").value.trim() || R.name; share("Home Sunlight Check", `${R.name || "This spot"}: ${fmtH(A.avg)} hours of direct sun a day (${level(A.avg)[2].toLowerCase()})`, slim(R)); };
+
+/* ---------- Place ---------- */
+let afterPlace = null;
+function setPlace(p) { R.loc = p; decl = declination(p.lat, p.lng); if ($("placeDlg").open) $("placeDlg").close(); const f = afterPlace; afterPlace = null; if (f) f(); else if (!$("report").hidden) render(); }
+function askPlace(then) { afterPlace = then || null; $("pq").value = ""; $("ph").replaceChildren(); if (!$("placeDlg").open) $("placeDlg").showModal(); }
+placeSearch($("pq"), $("ph"), setPlace);
+$("pGeo").onclick = async () => { $("pGeo").disabled = true; try { setPlace(await locate()); } catch (e) { $("pMsg").textContent = "Your browser didn't share a location. Search for a city instead."; } $("pGeo").disabled = false; };
+$("pClose").onclick = () => $("placeDlg").close();
+$("placeBtn").onclick = () => askPlace();
+
+/* ---------- Describe it: build the opening from a few choices ---------- */
+const faceText = () => { $("faceOut").textContent = dirName($("face").value) + ` (${$("face").value}°)`; };
+$("face").oninput = faceText; faceText();
+function describe(msg) { stopTrace(); if ($("report").hidden) show("start"); $("dMsg").textContent = msg || ""; $("dMsg").hidden = !msg; $("descDlg").showModal(); }
+$("goDescribe").onclick = () => { R = { loc: R.loc, open: [], turn: 0, name: "" }; describe(); };
+$("descForm").onsubmit = e => {
+  if (e.submitter && e.submitter.value === "no") return;
+  const v = n => document.querySelector(`[name=${n}]:checked`).value, d = +v("d"), [w, low, high] = v("w").split(",").map(Number), block = +v("o"), face = +$("face").value, eye = .8;
+  const side = Math.atan(w / 2 / d) / RAD, up = [], down = [];
+  for (let i = 0; i <= 12; i++) {                                    // follow the frame, lifted by whatever is outside
+    const a = mix(-side, side, i / 12), c = Math.cos(a * RAD), top = Math.atan((high - eye) / d * c) / RAD;
+    up.push([mod360(face + a), Math.max(top, block + .1)]); down.unshift([mod360(face + a), Math.max(block, Math.atan((low - eye) / d * c) / RAD)]);
+  }
+  R.open = [...R.open, [...up, ...down]];
+  if (R.loc) openReport(); else askPlace(openReport);
+};
+
+/* ======================================================================
+   MAGNETIC NORTH -> TRUE NORTH (World Magnetic Model 2025, degree 8, mid-2027)
+   ====================================================================== */
+const WG=[-29322,-1387,-2586,2938,1629,1358,-2415,1245,415,891,794,41,-267,-5,-232,372,187,-137,-136,23,64,63,79,-113,-43,16,-58,80,-77,-9,61,16,1,-13,16,23,11,-17,3,-22,18,16,-17,1];
+const WH=[0,4492,0,-3203,-845,0,-47,237,-560,0,276,-124,216,-387,0,44,226,-122,47,111,0,-18,13,48,-58,13,75,0,-47,-13,-3,23,-10,-24,-3,0,7,-11,10,-9,11,-1,-4,4];
+function declination(lat, lng) {
+  const t = (90 - Math.max(-89.9, Math.min(89.9, lat))) * RAD, p = lng * RAD, c = Math.cos(t), s = Math.sin(t);
+  const P = [[1]], D = [[0]];
+  let north = 0, east = 0, i = 0;
+  for (let n = 1; n <= 8; n++) {
+    P[n] = []; D[n] = [];
+    for (let m = 0; m <= n; m++, i++) {
+      if (m === n) {
+        const f = n > 1 ? Math.sqrt((2 * n - 1) / (2 * n)) : 1;
+        P[n][m] = f * s * P[n-1][n-1];
+        D[n][m] = f * (s * D[n-1][n-1] + c * P[n-1][n-1]);
+      } else {
+        const a = 2 * n - 1, q = Math.sqrt(n * n - m * m), far = m <= n - 2;
+        const b = far ? Math.sqrt((n - 1) ** 2 - m * m) : 0;
+        P[n][m] = (a * c * P[n-1][m] - b * (far ? P[n-2][m] : 0)) / q;
+        D[n][m] = (a * (c * D[n-1][m] - s * P[n-1][m]) - b * (far ? D[n-2][m] : 0)) / q;
+      }
+      const C = Math.cos(m * p), S = Math.sin(m * p);
+      north += (WG[i] * C + WH[i] * S) * D[n][m];
+      east += m * (WG[i] * S - WH[i] * C) * P[n][m] / s;
+    }
+  }
+  return Math.atan2(east, north) / RAD;
+}
+let decl = 0;
+
+/* ======================================================================
+   TRACE: camera + phone attitude
+   The cross marks where the BACK of the phone points, so this needs the full
+   3D attitude. Android's alpha is tied to north. iOS alpha starts anywhere, so
+   its offset is measured from webkitCompassHeading while the phone is held in
+   a normal pose, and kept while it is raised (where that heading can flip).
+   ====================================================================== */
+const Pose = { p: null, north: null, sure: false, abs: false, on: false, acc: null,
+  async start() {
+    const D = window.DeviceOrientationEvent; if (!D) return false;
+    if (typeof D.requestPermission === "function") { try { await D.requestPermission(); } catch (e) { /* listeners below decide */ } }
+    if (!this.on) { this.on = true; addEventListener("deviceorientationabsolute", e => this.read(e, true)); addEventListener("deviceorientation", e => this.read(e, false)); }
+    for (let i = 0; i < 25 && !this.p; i++) await new Promise(r => setTimeout(r, 100));
+    return !!this.p;
+  },
+  read(e, absolute) {
+    if (e.alpha == null) return;
+    const h = e.webkitCompassHeading;
+    if (h !== undefined && h !== null) {
+      const gap = signed(h - (360 - e.alpha)), good = e.beta > -15 && e.beta < 72 && Math.abs(e.gamma) < 40 && e.webkitCompassAccuracy >= 0;
+      if (this.north === null || (good && !this.sure)) this.north = gap; else if (good) this.north = mod360(this.north + signed(gap - this.north) * .06);
+      if (good) this.sure = true;
+      this.acc = e.webkitCompassAccuracy; this.p = [e.alpha - this.north, e.beta, e.gamma];
+    } else { if (absolute) this.abs = true; else if (this.abs || e.absolute !== true) return; this.p = [e.alpha, e.beta, e.gamma]; }
+  } };
+let fix = 0, pts = [], raf = 0, view = null, arcs = [], stream = null, last = 0, session = 0;
+function attitude() {
+  const [al, be, ga] = Pose.p, a = (al - decl - fix) * RAD, b = be * RAD, g = ga * RAD, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+  const X = [ca*cg - sa*sb*sg, sa*cg + ca*sb*sg, -cb*sg], Y = [-sa*cb, ca*cb, sb], Z = [ca*sg + sa*sb*cg, sa*sg - ca*sb*cg, cb*cg];
+  const o = ((screen.orientation && screen.orientation.angle) || 0) * RAD, s = Math.sin(o), c = Math.cos(o);
+  return { f: Z.map(v => -v), u: X.map((v, i) => v*s + Y[i]*c) };
+}
+$("goTrace").onclick = () => { R = { loc: R.loc, open: [], turn: 0, name: "" }; trace(); };
+$("addWin").onclick = () => trace();
+async function trace() {
+  const id = ++session, sensors = Pose.start();                      // all three asked inside the tap
+  const cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }) : Promise.reject();
+  const place = R.loc ? Promise.resolve(R.loc) : locate();
+  pts = []; view = null; show("trace"); say(); size();
+  cam.then(s => { if (id !== session || $("trace").hidden) return s.getTracks().forEach(t => t.stop()); stream = s; $("cam").srcObject = s; $("cam").play().catch(() => {}); }, () => {});
+  place.then(p => { if (id !== session) return; setLoc(p); }, () => { if (id === session && !$("trace").hidden) askPlace(() => setLoc(R.loc)); });
+  if (!await sensors) { if (id === session && !$("trace").hidden) describe("This device has no compass I can read, so describe the window instead. On a phone you can trace it with the camera."); return; }
+  if (id === session) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); say(); }
+}
+function setLoc(p) {
+  R.loc = p; decl = declination(p.lat, p.lng); arcs = [];
+  const y = new Date().getFullYear(), days = [["June", Date.UTC(y, 5, 21, 12)], ["Today", Date.now()], ["Dec", Date.UTC(y, 11, 21, 12)]];
+  for (const [name, t] of days) {
+    const noon = +SunCalc.getTimes(new Date(t), p.lat, p.lng).solarNoon, line = [];
+    for (let i = -48; i <= 48; i++) { const s = SunCalc.getPosition(new Date(noon + i * 9e5), p.lat, p.lng); if (s.altitude > -1) line.push(aim(s.azimuth, s.altitude)); }
+    arcs.push([name, line]);
+  }
+  say();
+}
+function stopTrace() { session++; cancelAnimationFrame(raf); raf = 0; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("cam").srcObject = null; $("trace").hidden = true; }
+function say() {
+  const ready = !!(R.loc && Pose.p);
+  $("mark").disabled = !ready; $("undo").disabled = !pts.length; $("finish").disabled = pts.length < 3;
+  $("align").hidden = !(ready && SunCalc.getPosition(new Date(), R.loc.lat, R.loc.lng).altitude > 4);
+  $("say").textContent = !R.loc ? "Finding your location…" : !Pose.p ? "Starting the compass…" : !pts.length ? "Put the cross on a corner of the sky you can see, then tap Mark" : pts.length < 3 ? "Move along the edge of the sky and mark the next corner" : "Keep going round roofs and frames, or tap Finish";
+}
+$("mark").onclick = () => { if (!view) return; pts.push(view.f.slice()); if (navigator.vibrate) navigator.vibrate(20); say(); };
+$("undo").onclick = () => { pts.pop(); say(); };
+$("finish").onclick = () => { R.open.push(pts.map(azAlt)); openReport(); };
+$("traceClose").onclick = () => { stopTrace(); if (R.open.length) openReport(); else show("start"); };
+$("align").onclick = () => {
+  const s = SunCalc.getPosition(new Date(), R.loc.lat, R.loc.lng), off = signed(s.azimuth - azAlt(view.f)[0]);
+  if (Math.abs(off) > 60) return toast("That's far from the sun. Aim at it and try again");
+  fix += off; pts = pts.map(p => { const a = azAlt(p); return aim(a[0] + off, a[1]); }); view = null; toast("Direction corrected. Don't look straight at the sun");
+};
+const ink = $("ink"), ctx = ink.getContext("2d"); let W = 0, H = 0;
+function size() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; ink.width = W * d; ink.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener("resize", () => { if (!$("trace").hidden) size(); });
+function frame(t) {
+  raf = requestAnimationFrame(frame);
+  const to = attitude(), k = 1 - Math.exp(-Math.min(.1, (t - last) / 1000) / .08); last = t;
+  view = view ? { f: unit(view.f.map((x, i) => mix(x, to.f[i], k))), u: unit(view.u.map((x, i) => mix(x, to.u[i], k))) } : to;
+  const f = view.f, r = unit(cross(f, view.u)), u = cross(r, f), ty = Math.tan(32 * RAD), tx = ty * W / H;
+  const P = v => { const z = dot(v, f); return z < .12 ? null : [W/2 * (1 + dot(v, r) / z / tx), H/2 * (1 - dot(v, u) / z / ty)]; };
+  const line = (vs, close) => { ctx.beginPath(); let pen = false; for (const v of close ? [...vs, vs[0]] : vs) { const p = P(v); if (!p) { pen = false; continue; } pen ? ctx.lineTo(...p) : ctx.moveTo(...p); pen = true; } };
+  const text = (s, x, y, px) => { ctx.font = `650 ${px}px -apple-system,"Segoe UI",Roboto,sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,24,32,.7)"; ctx.strokeText(s, x, y); ctx.fillStyle = "#fff"; ctx.fillText(s, x, y); };
+  ctx.clearRect(0, 0, W, H); ctx.lineJoin = ctx.lineCap = "round";
+  // Sun paths: see the summer, winter and present sun cross the real window.
+  for (const [name, vs] of arcs) {
+    line(vs); ctx.lineWidth = name === "Today" ? 7 : 5; ctx.strokeStyle = "rgba(10,24,32,.45)"; ctx.stroke();
+    ctx.setLineDash(name === "Today" ? [] : [2, 9]); ctx.lineWidth = name === "Today" ? 4 : 3.5; ctx.strokeStyle = "#ffd23f"; ctx.stroke(); ctx.setLineDash([]);
+    let best = null; for (const v of vs) { const p = P(v); if (p && p[0] > 40 && p[0] < W - 40 && p[1] > 110 && p[1] < H - 180 && (!best || Math.abs(p[0] - W * .72) < Math.abs(best[0] - W * .72))) best = p; }
+    if (best) text(name === "Today" ? "Sun today" : `Sun in ${name}`, best[0], best[1] - 11, 14);
+  }
+  if (pts.length) {
+    line([...pts, f], pts.length > 1); if (pts.length > 1) { ctx.fillStyle = "rgba(255,255,255,.24)"; ctx.fill(); }
+    ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
+    for (const v of pts) { const p = P(v); if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 8, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#1f4a5c"; ctx.stroke(); } }
+  }
+  for (const [c, w] of [["rgba(10,24,32,.6)", 7], ["#ffd23f", 3.5]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(W/2 - 26, H/2); ctx.lineTo(W/2 - 7, H/2); ctx.moveTo(W/2 + 7, H/2); ctx.lineTo(W/2 + 26, H/2); ctx.moveTo(W/2, H/2 - 26); ctx.lineTo(W/2, H/2 - 7); ctx.moveTo(W/2, H/2 + 7); ctx.lineTo(W/2, H/2 + 26); ctx.stroke(); }
+  if (Pose.acc !== null && (Pose.acc < 0 || Pose.acc > 20)) text("Compass unsure: move in a figure of eight", W/2, H/2 + 60, 15);
+}
+
+/* ---------- Open a shared report ---------- */
+function fromLink() { const m = location.hash.match(/^#r=(.+)/); if (!m) return false; try { R = fatten(unpack(m[1])); decl = declination(R.loc.lat, R.loc.lng); $("spot").value = R.name; openReport(); return true; } catch (e) { toast("That link is incomplete. Ask for it again"); return false; } }
+addEventListener("hashchange", fromLink);
+drawSaved(); fromLink();
+})();
+</script>
+</body>
+</html>
