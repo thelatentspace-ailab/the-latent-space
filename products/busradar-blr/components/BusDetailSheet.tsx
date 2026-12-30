@@ -4,7 +4,7 @@ import { BASE } from '@/lib/client/base';
 import { loadPattern } from '@/lib/client/data';
 import { nextStopIndex, shareAtDist, type Pattern } from '@/lib/geo/snapAndInterpolate';
 import type { RadarBus } from '@/lib/gtfs/types';
-import { clock, Close, mins, SERVICE_LABEL, short, SourceBadge } from './ui';
+import { clock, Close, mins, SERVICE_LABEL, short, SourceBadge, TYPE_COLOUR } from './ui';
 
 interface Props { bus: RadarBus; /** performance.now() the position describes */ at: number; ended: boolean; stopNames(i: number): string; onClose(): void; onStop(i: number): void }
 
@@ -27,7 +27,7 @@ export default function BusDetailSheet({ bus, at, ended, stopNames, onClose, onS
     <section aria-label={`Bus ${bus.routeNo}`} className="card rise flex max-h-[50dvh] flex-col overflow-hidden !rounded-b-none pb-[env(safe-area-inset-bottom)] md:max-h-[62dvh] md:!rounded-b-[18px]">
       <header className="flex items-start gap-2 pl-4 pr-1.5 pt-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2.5"><b className="led text-xl">{bus.routeNo}</b><span className="rounded-md bg-well px-2 py-0.5 text-sm font-semibold">{SERVICE_LABEL[bus.serviceType]}</span></div>
+          <div className="flex flex-wrap items-center gap-2.5"><b className="led text-xl">{bus.routeNo}</b><span className="inline-flex items-center gap-1.5 rounded-md bg-well px-2 py-0.5 text-sm font-semibold"><i aria-hidden className="h-3.5 w-2 rounded-[3px]" style={{ background: TYPE_COLOUR[bus.serviceType] }} />{SERVICE_LABEL[bus.serviceType]}, {bus.ac ? 'AC' : 'non-AC'}</span></div>
           <p className="mt-1.5 text-[15px] leading-snug">{short(bus.origin)} <span className="text-soft">→</span> <b className="font-semibold">{short(bus.destination)}</b></p>
         </div>
         {!ended && <button onClick={share_} aria-label="Share this bus" className="mt-0.5 min-h-10 shrink-0 rounded-full bg-ink px-4 text-sm font-semibold text-panel">Share</button>}

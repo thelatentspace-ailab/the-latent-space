@@ -5,14 +5,14 @@ import type { BusSource } from '@/lib/gtfs/types';
 import { SourceBadge } from './ui';
 
 const WORD: Record<BusSource, string> = { live: 'Live', forecast: 'Forecast', scheduled: 'Timetable' };
-const MEANS: Record<BusSource, string> = { live: 'Position from the bus\'s own GPS in the last 3 minutes.', forecast: 'Timetable adjusted by how late this route usually runs, or by the bus\'s last GPS fix.', scheduled: 'Where the timetable says the bus should be. It may be early, late or not running.' };
+const MEANS: Record<BusSource, string> = { live: 'Green dot. Position from the bus\'s own GPS in the last 3 minutes.', forecast: 'Amber dot. Timetable adjusted by how late this route usually runs, or by the bus\'s last GPS fix.', scheduled: 'Shown pale. Where the timetable says the bus should be; it may be early, late or not running.' };
 
 export default function FleetStatusPill({ radar }: { radar: RadarState }) {
   const [open, setOpen] = useState(false), h = radar.data?.health, sum = h ? h.live + h.forecast + h.scheduled : 0, kinds = ['live', 'forecast', 'scheduled'] as BusSource[];
   const share = (k: BusSource) => (h && sum ? Math.max(h[k] ? 1 : 0, Math.round((h[k] / sum) * 100)) : 0), shown = kinds.filter(k => share(k) > 0);
   const live = radar.data?.telemetry.live;
   return (
-    <div className="relative">
+    <div className="relative z-20">
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="How accurate are these positions?" className="card flex min-h-10 items-center gap-2.5 whitespace-nowrap !rounded-full px-3 max-[380px]:gap-2 max-[380px]:px-2.5 [&_span]:max-[380px]:text-[12.5px]">
         {!radar.data ? <span className="text-sm text-soft">Loading buses…</span> : !sum ? <span className="text-sm font-semibold">0 buses</span> : shown.map(k => <SourceBadge key={k} source={k}>{WORD[k]} {share(k)}%</SourceBadge>)}
       </button>

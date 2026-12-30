@@ -1,5 +1,5 @@
 import { bearingAt, distAtShare, nextStopIndex, pointAt, shareAtDist, speedAtShare, type Pattern } from './geo/snapAndInterpolate';
-import { SERVICE_TYPES, type BusSource, type RadarBus, type RouteRow, type StopsFile } from './gtfs/types';
+import { SERVICE_TYPES, usuallyAC, type BusSource, type RadarBus, type RouteRow, type StopsFile } from './gtfs/types';
 
 const IST_MS = 5.5 * 3600e3, DAY_S = 86400;
 
@@ -36,20 +36,20 @@ export function nextAtStop(p: Pattern, stopPos: number, ms: number, services: nu
 export interface Names { routes: RouteRow[]; stops: StopsFile }
 export const stopName = (n: StopsFile, stop: number) => n.names[n.stops[stop][0]];
 
-export function makeBus(p: Pattern, n: Names, o: { id: string; distM: number; dur: number; delayS: number; source: BusSource; updated: number; speedMps?: number }): RadarBus {
+export function makeBus(p: Pattern, n: Names, o: { id: string; distM: number; dur: number; delayS: number; source: BusSource; updated: number; speedMps?: number; ac?: boolean }): RadarBus {
   const r = n.routes[p.route], last = p.stops.length - 1, next = nextStopIndex(p, o.distM), share = shareAtDist(p, o.distM), [lng, lat] = pointAt(p.line, o.distM);
   return {
     id: o.id, routeNo: r[0], origin: stopName(n.stops, p.stops[0]), destination: stopName(n.stops, p.stops[last]),
     lat: +lat.toFixed(5), lng: +lng.toFixed(5), bearingDeg: Math.round(bearingAt(p.line, o.distM)),
     nextStopName: stopName(n.stops, p.stops[next]), etaMins: Math.max(0, Math.round((p.curve[next] / 1e5 - share) * o.dur / 6) / 10),
     source: o.source, lastUpdated: o.updated, serviceType: SERVICE_TYPES[r[3]],
-    pattern: p.id, distM: Math.round(o.distM), speedMps: +(o.speedMps ?? speedAtShare(p, share, o.dur)).toFixed(1), delayMins: Math.round(o.delayS / 60),
+    pattern: p.id, distM: Math.round(o.distM), speedMps: +(o.speedMps ?? speedAtShare(p, share, o.dur)).toFixed(1), delayMins: Math.round(o.delayS / 60), ac: o.ac ?? usuallyAC(SERVICE_TYPES[r[3]]),
   };
 }
 export const tripId = (p: Pattern, trip: number) => `t${p.id}-${trip}`;
 
 /** Places a trip by the clock, optionally running late. This is Tier 3 (delay 0) and the core of Tier 2. */
-export function busFromClock(p: Pattern, n: Names, run: Running, ms: number, source: BusSource, delayS = 0): RadarBus {
+export function busFromClock(p: Pattern, n: Names, run: Running, ms: number, source: BusSource, delayS = 0, ac?: boolean): RadarBus {
   const share = Math.max(0, run.elapsed - delayS) / run.dur;
-  return makeBus(p, n, { id: tripId(p, run.trip), distM: distAtShare(p, share), dur: run.dur, delayS, source, updated: ms, speedMps: run.elapsed < delayS ? 0 : speedAtShare(p, share, run.dur) });
+  return makeBus(p, n, { id: tripId(p, run.trip), distM: distAtShare(p, share), dur: run.dur, delayS, source, updated: ms, ac, speedMps: run.elapsed < delayS ? 0 : speedAtShare(p, share, run.dur) });
 }

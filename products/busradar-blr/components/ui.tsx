@@ -6,7 +6,10 @@ const DOT: Record<BusSource, string> = { live: 'bg-[#10b981]', forecast: 'bg-[#f
 export function SourceBadge({ source, children }: { source: BusSource; children?: React.ReactNode }) {
   return <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${TEXT[source]}`}><i className={`inline-block size-2.5 shrink-0 rounded-full ${DOT[source]}`} aria-hidden />{children ?? SOURCE_LABEL[source]}</span>;
 }
-export const SERVICE_LABEL: Record<ServiceType, string> = { ordinary: 'Ordinary', vajra: 'Vajra AC', airport: 'Airport', feeder: 'Metro feeder' };
+export const SERVICE_LABEL: Record<ServiceType, string> = { ordinary: 'Ordinary', vajra: 'Vajra', airport: 'Vayu Vajra (airport)', feeder: 'Metro feeder' };
+export const TYPE_SHORT: Record<ServiceType, string> = { ordinary: 'Ordinary', vajra: 'Vajra AC', airport: 'Airport AC', feeder: 'Feeder' };
+/** Checked for colour-blind separation. The map also varies the drawing: AC buses carry a roof unit, feeders are shorter. */
+export const TYPE_COLOUR: Record<ServiceType, string> = { ordinary: '#1f5fbf', vajra: '#d22f3d', airport: '#e8a400', feeder: '#00897b' };
 export const mins = (m: number) => { const r = Math.round(m); return r < 1 ? '<1 min' : r < 60 ? `${r} min` : `${Math.floor(r / 60)} h${r % 60 ? ` ${r % 60} min` : ''}`; };
 export const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export const metres = (m: number) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);

@@ -3,13 +3,14 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BusDetailSheet from '@/components/BusDetailSheet';
 import type { MapFocus, MapMove } from '@/components/BusMap';
+import BusTypes from '@/components/BusTypes';
 import FleetStatusPill from '@/components/FleetStatusPill';
 import NearbyStops, { type NearStop } from '@/components/NearbyStops';
 import RouteSearch, { type RankedJourney } from '@/components/RouteSearch';
 import { loadPattern, loadStops } from '@/lib/client/data';
 import { useRadar } from '@/lib/client/useRadar';
 import { inBox, metresBetween, type Pattern } from '@/lib/geo/snapAndInterpolate';
-import type { BBox, RadarBus, StopsFile } from '@/lib/gtfs/types';
+import type { BBox, RadarBus, ServiceType, StopsFile } from '@/lib/gtfs/types';
 import { buildPlaces, walkMins, type Place } from '@/lib/routing/routeFinder';
 
 const BusMap = dynamic(() => import('@/components/BusMap'), { ssr: false });
@@ -20,7 +21,7 @@ export default function Home() {
   const [bbox, setBbox] = useState<BBox | null>(null), [user, setUser] = useState<{ lng: number; lat: number } | null>(null), [located, setLocated] = useState(false);
   const [stops, setStops] = useState<StopsFile | null>(null), [selected, setSelected] = useState<string | null>(null), [linkRoute, setLinkRoute] = useState<string | null>(null);
   const [from, setFrom] = useState<Place | null>(null), [to, setTo] = useState<Place | null>(null), [journey, setJourney] = useState<RankedJourney | null>(null);
-  const [move, setMove] = useState<MapMove | null>(null), [focus, setFocus] = useState<MapFocus>(NO_FOCUS), [notice, setNotice] = useState(''), moves = useRef(0), fresh = useRef(false);
+  const [move, setMove] = useState<MapMove | null>(null), [focus, setFocus] = useState<MapFocus>(NO_FOCUS), [notice, setNotice] = useState(''), [only, setOnly] = useState<ServiceType | null>(null), moves = useRef(0), fresh = useRef(false);
   const go = useCallback((m: Omit<MapMove, 'key'>) => setMove({ ...m, key: ++moves.current }), []);
 
   // First load: stops, a shared link if there is one, then the user's position.
@@ -88,11 +89,12 @@ export default function Home() {
 
   return (
     <main className="fixed inset-0 overflow-hidden">
-      <BusMap radar={radar} selected={selected} focus={focus} user={user} move={move} onView={setBbox} onSelect={id => { select(id); const b = radar.data?.buses.find(x => x.id === id); if (b) go({ lng: b.lng, lat: b.lat }); }} />
+      <BusMap radar={radar} selected={selected} focus={focus} user={user} move={move} only={only} onView={setBbox} onSelect={id => { select(id); const b = radar.data?.buses.find(x => x.id === id); if (b) go({ lng: b.lng, lat: b.lat }); }} />
       <h1 className="sr-only">BusRadar BLR</h1>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 p-3 pt-[calc(12px+env(safe-area-inset-top))] *:pointer-events-auto md:right-auto md:w-[412px]">
         <RouteSearch nearest={near[0] ?? null} from={from} to={to} onEnds={(f, t) => { setFrom(f); setTo(t); setJourney(null); }} chosen={journey} onChoose={choose} stopNames={stopNames} onOpenBus={(id, no) => { setLinkRoute(no); setSelected(id); }} />
         {(!to || journey) && <div className="self-end md:fixed md:right-4 md:top-4"><FleetStatusPill radar={radar} /></div>}
+        {!searching && !shown && <BusTypes only={only} onOnly={setOnly} />}
         {notice && <p role="status" className="card rise self-center px-4 py-2.5 text-center text-[15px]">{notice}</p>}
         {nothing && !searching && <div className="card flex items-center gap-4 self-center py-2 pl-4 pr-2 text-[15px]"><span>No buses here right now.</span><button onClick={() => go({ ...MAJESTIC, zoom: 11 })} className="min-h-10 rounded-xl bg-ink px-4 font-semibold text-panel">See the city</button></div>}
       </div>

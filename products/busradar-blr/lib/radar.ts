@@ -18,7 +18,7 @@ export const MAX_POLLS = 6, MAX_BUSES = 1500;
 export const LIVE_BUDGET_MS = 1500;
 const REPOLL_MS = 15_000, FIX_LIVE_MS = 3 * 60_000, FIX_USEFUL_MS = 20 * 60_000, OFF_ROUTE_M = 250;
 
-interface Matched { id: string; pattern: number; trip?: Running; distM: number; dur: number; delayS: number; speedMps: number; fixedAt: number; vehicleId: string }
+interface Matched { id: string; pattern: number; trip?: Running; distM: number; dur: number; delayS: number; speedMps: number; fixedAt: number; vehicleId: string; ac?: boolean }
 /** What one server instance remembers between requests: when each route was asked for, and what came back. */
 export interface RadarMemory { polledAt: Map<string, number>; matched: Map<string, Matched[]> }
 export const newMemory = (): RadarMemory => ({ polledAt: new Map(), matched: new Map() });
@@ -63,7 +63,7 @@ export function matchVehicles(vehicles: LiveVehicle[], patterns: Pattern[], serv
     const before = previous.find(m => m.vehicleId === v.vehicleId && m.pattern === p.id), gap = before ? (v.fixedAt - before.fixedAt) / 1000 : 0;
     const moved = before && gap >= 10 && gap < 300 && distM >= before.distM ? (distM - before.distM) / gap : null;
     taken.add(id);
-    out.push({ id, pattern: p.id, trip: run, distM, dur, delayS: run ? run.elapsed - share * run.dur : 0, fixedAt: v.fixedAt, vehicleId: v.vehicleId, speedMps: Math.min(25, moved ?? speedAtShare(p, share, dur)) });
+    out.push({ id, pattern: p.id, trip: run, distM, dur, delayS: run ? run.elapsed - share * run.dur : 0, fixedAt: v.fixedAt, vehicleId: v.vehicleId, ac: v.ac, speedMps: Math.min(25, moved ?? speedAtShare(p, share, dur)) });
   }
   return out;
 }
@@ -126,7 +126,7 @@ export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: B
       const delayS = fix ? fix.delayS : usual ? usualS : null;                // a recent fix of this very bus beats the average
       if (delayS === null) continue;
       if (run.elapsed - delayS > run.dur) { result.delete(id); continue; }    // early runner that has already finished
-      const b = busFromClock(p, names, run, now, 'forecast', delayS);
+      const b = busFromClock(p, names, run, now, 'forecast', delayS, fix?.ac);
       if (keep(b)) result.set(id, b); else result.delete(id);
     }
   }
@@ -134,7 +134,7 @@ export async function buildRadar(q: RadarQuery, d: RadarDeps): Promise<{ body: B
     if (now - m.fixedAt >= FIX_LIVE_MS) continue;
     // Roll the fix forward to now (a minute at most) so markers don't lag; lastUpdated still reports the real fix time.
     const p = patterns[m.pattern], distM = Math.min(p.line.length, m.distM + m.speedMps * Math.min(60, Math.max(0, (now - m.fixedAt) / 1000)));
-    const b = makeBus(p, names, { id: m.id, distM, dur: m.dur, delayS: m.delayS, source: 'live', updated: m.fixedAt, speedMps: m.speedMps });
+    const b = makeBus(p, names, { id: m.id, distM, dur: m.dur, delayS: m.delayS, source: 'live', updated: m.fixedAt, speedMps: m.speedMps, ac: m.ac });
     if (keep(b)) result.set(m.id, b); else result.delete(m.id);
   }
 

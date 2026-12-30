@@ -37,9 +37,11 @@ That writes `public/products/busradar-blr/` and `api/busradar.js`. Commit both. 
 
 | Shown as | Source | Used when |
 |---|---|---|
-| Green, `live` | BMTC's unofficial GPS feed | A fix from the last 3 minutes |
-| Amber, `forecast` | Timetable shifted by the bus's last known delay (up to 20 minutes old), or the route's usual delay for that hour and day type | The feed fails or drops the bus |
-| Grey outline, `scheduled` | GTFS timetable | Nothing better is known |
+| Green dot, `live` | BMTC's unofficial GPS feed | A fix from the last 3 minutes |
+| Amber dot, `forecast` | Timetable shifted by the bus's last known delay (up to 20 minutes old), or the route's usual delay for that hour and day type | The feed fails or drops the bus |
+| Pale bus, `scheduled` | GTFS timetable | Nothing better is known |
+
+Icon colour is the type of service: blue for Ordinary, red for Vajra, gold for Vayu Vajra airport coaches, teal for metro feeders. A roof unit marks AC, taken from the bus itself when it's live and from the route otherwise. The data has no field for low-floor buses, and other operators such as KSRTC aren't in it.
 
 If `/api/buses` itself is unreachable, the browser runs the timetable tier from the same static files.
 

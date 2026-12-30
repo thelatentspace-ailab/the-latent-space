@@ -174,8 +174,9 @@ function parseStamp(s) {
 function normaliseVehicle(v, now) {
   const lat = Number(v?.centerlat ?? v?.latitude), lng = Number(v?.centerlong ?? v?.longitude), id = v?.vehicleid, fixedAt = parseStamp(v?.lastrefreshon);
   if (!id || !Number.isFinite(lat) || !Number.isFinite(lng) || !inCity(lat, lng) || !fixedAt || fixedAt > now + 12e4) return null;
+  const kind = typeof v.servicetype === "string" ? v.servicetype.trim() : "";
   const heading = v.heading === null || v.heading === "" ? NaN : Number(v.heading), start = typeof v.sch_tripstarttime === "string" ? v.sch_tripstarttime.match(/\d{1,2}:\d{2}/)?.[0] : void 0;
-  return { vehicleId: String(id), vehicleNo: String(v.vehiclenumber ?? ""), lat, lng, heading: Number.isFinite(heading) ? (heading + 360) % 360 : void 0, tripStart: start?.padStart(5, "0"), fixedAt };
+  return { vehicleId: String(id), vehicleNo: String(v.vehiclenumber ?? ""), lat, lng, heading: Number.isFinite(heading) ? (heading + 360) % 360 : void 0, tripStart: start?.padStart(5, "0"), fixedAt, ...kind && { ac: !/non/i.test(kind) && /\bac\b/i.test(kind) } };
 }
 function parseRoute(json2, now) {
   const best = /* @__PURE__ */ new Map();
@@ -285,6 +286,7 @@ async function learn(store, seen, now) {
 }
 
 // lib/gtfs/types.ts
+var usuallyAC = (t) => t === "vajra" || t === "airport";
 var SERVICE_TYPES = ["ordinary", "vajra", "airport", "feeder"];
 
 // lib/schedule.ts
@@ -324,13 +326,14 @@ function makeBus(p, n, o) {
     pattern: p.id,
     distM: Math.round(o.distM),
     speedMps: +(o.speedMps ?? speedAtShare(p, share, o.dur)).toFixed(1),
-    delayMins: Math.round(o.delayS / 60)
+    delayMins: Math.round(o.delayS / 60),
+    ac: o.ac ?? usuallyAC(SERVICE_TYPES[r[3]])
   };
 }
 var tripId = (p, trip) => `t${p.id}-${trip}`;
-function busFromClock(p, n, run, ms, source, delayS = 0) {
+function busFromClock(p, n, run, ms, source, delayS = 0, ac) {
   const share = Math.max(0, run.elapsed - delayS) / run.dur;
-  return makeBus(p, n, { id: tripId(p, run.trip), distM: distAtShare(p, share), dur: run.dur, delayS, source, updated: ms, speedMps: run.elapsed < delayS ? 0 : speedAtShare(p, share, run.dur) });
+  return makeBus(p, n, { id: tripId(p, run.trip), distM: distAtShare(p, share), dur: run.dur, delayS, source, updated: ms, ac, speedMps: run.elapsed < delayS ? 0 : speedAtShare(p, share, run.dur) });
 }
 
 // lib/radar.ts
@@ -385,7 +388,7 @@ function matchVehicles(vehicles, patterns, services, previous) {
     const before = previous.find((m) => m.vehicleId === v.vehicleId && m.pattern === p.id), gap2 = before ? (v.fixedAt - before.fixedAt) / 1e3 : 0;
     const moved = before && gap2 >= 10 && gap2 < 300 && distM >= before.distM ? (distM - before.distM) / gap2 : null;
     taken.add(id);
-    out.push({ id, pattern: p.id, trip: run, distM, dur, delayS: run ? run.elapsed - share * run.dur : 0, fixedAt: v.fixedAt, vehicleId: v.vehicleId, speedMps: Math.min(25, moved ?? speedAtShare(p, share, dur)) });
+    out.push({ id, pattern: p.id, trip: run, distM, dur, delayS: run ? run.elapsed - share * run.dur : 0, fixedAt: v.fixedAt, vehicleId: v.vehicleId, ac: v.ac, speedMps: Math.min(25, moved ?? speedAtShare(p, share, dur)) });
   }
   return out;
 }
@@ -476,7 +479,7 @@ async function buildRadar(q, d) {
         result.delete(id);
         continue;
       }
-      const b = busFromClock(p, names, run, now, "forecast", delayS);
+      const b = busFromClock(p, names, run, now, "forecast", delayS, fix?.ac);
       if (keep(b)) result.set(id, b);
       else result.delete(id);
     }
@@ -484,7 +487,7 @@ async function buildRadar(q, d) {
   for (const m of noted.values()) {
     if (now - m.fixedAt >= FIX_LIVE_MS) continue;
     const p = patterns[m.pattern], distM = Math.min(p.line.length, m.distM + m.speedMps * Math.min(60, Math.max(0, (now - m.fixedAt) / 1e3)));
-    const b = makeBus(p, names, { id: m.id, distM, dur: m.dur, delayS: m.delayS, source: "live", updated: m.fixedAt, speedMps: m.speedMps });
+    const b = makeBus(p, names, { id: m.id, distM, dur: m.dur, delayS: m.delayS, source: "live", updated: m.fixedAt, speedMps: m.speedMps, ac: m.ac });
     if (keep(b)) result.set(m.id, b);
     else result.delete(m.id);
   }

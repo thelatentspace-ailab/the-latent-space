@@ -14,6 +14,8 @@ export interface LiveVehicle {
   tripStart?: string;
   /** First and last stop of the direction BMTC lists it under, as [lng, lat]. More trustworthy than `heading`, which is wrong on some buses. */
   ends?: [[number, number], [number, number]];
+  /** What the vehicle itself is, whatever the route usually gets. */
+  ac?: boolean;
   /** Epoch ms of the GPS fix. */
   fixedAt: number;
 }
@@ -50,8 +52,9 @@ export function parseStamp(s: unknown): number | null {
 export function normaliseVehicle(v: any, now: number): LiveVehicle | null {
   const lat = Number(v?.centerlat ?? v?.latitude), lng = Number(v?.centerlong ?? v?.longitude), id = v?.vehicleid, fixedAt = parseStamp(v?.lastrefreshon);
   if (!id || !Number.isFinite(lat) || !Number.isFinite(lng) || !inCity(lat, lng) || !fixedAt || fixedAt > now + 120_000) return null;
+  const kind = typeof v.servicetype === 'string' ? v.servicetype.trim() : '';
   const heading = v.heading === null || v.heading === '' ? NaN : Number(v.heading), start = typeof v.sch_tripstarttime === 'string' ? v.sch_tripstarttime.match(/\d{1,2}:\d{2}/)?.[0] : undefined;
-  return { vehicleId: String(id), vehicleNo: String(v.vehiclenumber ?? ''), lat, lng, heading: Number.isFinite(heading) ? (heading + 360) % 360 : undefined, tripStart: start?.padStart(5, '0'), fixedAt };
+  return { vehicleId: String(id), vehicleNo: String(v.vehiclenumber ?? ''), lat, lng, heading: Number.isFinite(heading) ? (heading + 360) % 360 : undefined, tripStart: start?.padStart(5, '0'), fixedAt, ...(kind && { ac: !/non/i.test(kind) && /\bac\b/i.test(kind) }) };
 }
 /** Collects vehicles from both directions, keeping the freshest fix of each. */
 export function parseRoute(json: any, now: number): LiveVehicle[] {

@@ -19,6 +19,9 @@ export interface BusEntity {
   serviceType: ServiceType;
 }
 
+/** Kinds of service BMTC runs with air conditioning. A live bus reports its own. */
+export const usuallyAC = (t: ServiceType) => t === 'vajra' || t === 'airport';
+
 /** BusEntity plus what the map needs to glide a marker along the road between polls. */
 export interface RadarBus extends BusEntity {
   /** Pattern (route + direction + stop sequence) this bus is running; -1 if it couldn't be matched to one. */
@@ -26,6 +29,7 @@ export interface RadarBus extends BusEntity {
   /** Metres travelled along the pattern's polyline. */
   distM: number;
   speedMps: number;
+  ac: boolean;
   delayMins: number;
 }
 
