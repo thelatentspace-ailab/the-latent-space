@@ -122,3 +122,8 @@
 @media(max-width:850px){.harnesslab-hero,.harnesslab-capabilities{grid-template-columns:1fr}.harnesslab-visual{width:min(100%,270px)}}
 @media(max-width:850px){.harnesslab-demo-note{grid-template-columns:1fr}.harnesslab-links{gap:.6rem}}
 @media(max-width:620px){.harnesslab-hero-actions{align-items:stretch;flex-direction:column}.harnesslab-hero-actions .btn{justify-content:center}.harnesslab-step-grid{grid-template-columns:1fr}}
+
+/* Standalone products: the whole card opens the app. */
+.product-card--open { position: relative; }
+.product-card--open .btn, .product-card--open .btn:hover { position: static; transform: none; }
+.product-card--open .btn::after { content: ""; position: absolute; inset: 0; z-index: 2; width: auto; height: auto; background: none; opacity: 1; }

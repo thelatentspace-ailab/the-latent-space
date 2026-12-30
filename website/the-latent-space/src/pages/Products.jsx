@@ -6,6 +6,7 @@ import "../styles/products.css";
 export default function Products() {
   return (
     <div className="page products-page">
+      <link rel="prefetch" href="/products/sunpointer" as="document" />
       <div className="container">
         <SectionReveal className="reveal-stagger products-page-heading">
           <span className="section-label">THE LATENT SPACE · PRODUCT LAB</span>
@@ -14,18 +15,18 @@ export default function Products() {
         </SectionReveal>
         <div className="products-grid reveal-stagger">
           {PRODUCTS.map((product) => (
-            <article className="product-card card reveal" key={product.id}>
+            <article className={`product-card card reveal${product.standalone ? " product-card--open" : ""}`} key={product.id}>
               <div className="product-card-art" aria-hidden="true">
                 <span className="product-card-art-index">{product.number.replace("PRODUCT ", "")}</span>
-                <span className="product-card-art-shield">{product.id === "project-lens" ? "◉" : product.id === "tabsift" ? "↗" : product.id === "harnesslab" ? "⌘" : product.id === "tracemind" ? "◈" : "⌖"}</span>
-                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : product.id === "tracemind" ? "TRACE → GRAPH → FINDING" : "UNTRUSTED INPUT → REVIEW"}</span>
+                <span className="product-card-art-shield">{product.id === "project-lens" ? "◉" : product.id === "tabsift" ? "↗" : product.id === "harnesslab" ? "⌘" : product.id === "tracemind" ? "◈" : product.id === "sunpointer" ? "☼" : "⌖"}</span>
+                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : product.id === "tracemind" ? "TRACE → GRAPH → FINDING" : product.id === "sunpointer" ? "TURN → ALIGN → FACE THE SUN" : "UNTRUSTED INPUT → REVIEW"}</span>
               </div>
               <div className="product-card-body">
                 <div className="product-badges"><span className="product-live-dot" /> {product.status}<span>·</span>{product.category}</div>
                 <h2>{product.title}</h2>
                 <p>{product.description}</p>
                 <div className="product-inline-meta"><span>{product.model}</span><span>{product.privacy}</span></div>
-                <Link className="btn btn--primary" to={product.route}>{product.id === "project-lens" ? "Open ProjectLens" : product.id === "tabsift" ? "Explore TabSift" : product.id === "harnesslab" ? "Explore HarnessLab" : product.id === "tracemind" ? "Explore TraceMind" : "Try the scanner"} <span aria-hidden="true">→</span></Link>
+                {product.standalone ? <a className="btn btn--primary" href={product.route}>Open {product.title} <span aria-hidden="true">→</span></a> : <Link className="btn btn--primary" to={product.route}>{product.id === "project-lens" ? "Open ProjectLens" : product.id === "tabsift" ? "Explore TabSift" : product.id === "harnesslab" ? "Explore HarnessLab" : product.id === "tracemind" ? "Explore TraceMind" : "Try the scanner"} <span aria-hidden="true">→</span></Link>}
               </div>
             </article>
           ))}

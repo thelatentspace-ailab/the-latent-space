@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en" data-sky="night">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SunPointer: which way is the sun right now?</title>
+<meta name="description" content="Stand in any room, turn until the arrow points up, and the top of your phone faces the sun. Runs entirely on your device.">
+<meta name="theme-color" content="#0b1030">
+<link rel="canonical" href="https://thelatentspace.dev/products/sunpointer">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SunPointer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SunPointer: which way is the sun right now?">
+<meta property="og:description" content="Turn until the arrow points up. The top of your phone now faces the sun, even through walls and clouds.">
+<meta property="og:url" content="https://thelatentspace.dev/products/sunpointer">
+<!--
+  SunPointer by The Latent Space. One file, no backend, no web fonts and no third-party requests:
+  everything the page needs arrives in a single response, and your location never leaves the device.
+-->
+<style>
+/* ---------- Sky themes. JS only changes html[data-sky]; CSS does the rest. ---------- */
+:root{--ink:#e9ebff;--soft:#b3b9e6;--line:rgba(200,208,255,.24);--panel:rgba(24,31,78,.62);--sun:#c9d2ff;--bloom:rgba(168,182,255,.30);--btn:#e9ebff;--btn-ink:#11163c}
+[data-sky=golden]{--ink:#3b1420;--soft:#64303a;--line:rgba(59,20,32,.24);--panel:rgba(255,236,214,.66);--sun:#fff1c2;--bloom:rgba(255,241,190,.85);--btn:#3b1420;--btn-ink:#fff0dc}
+[data-sky=day]{--ink:#15304a;--soft:#3d566d;--line:rgba(21,48,74,.22);--panel:rgba(255,255,255,.62);--sun:#ffb21a;--bloom:rgba(255,214,110,.75);--btn:#15304a;--btn-ink:#fff}
+[data-sky=high]{--ink:#06223c;--soft:#2c4a66;--line:rgba(6,34,60,.22);--panel:rgba(255,255,255,.72);--sun:#ffa400;--bloom:rgba(255,236,150,.95);--btn:#06223c;--btn-ink:#fff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#0b1030;color:var(--ink);font:400 16px/1.4 ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;transition:color 1.2s;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:12px}
+[hidden]{display:none!important}
+
+/* Gradients can't be transitioned, so four pre-painted layers cross-fade on opacity (GPU only). */
+.sky,.sky i{position:fixed;inset:0;pointer-events:none}
+.sky{z-index:-1;overflow:hidden}
+.sky i{opacity:0;transition:opacity 1.6s ease}
+.sky .night{background:linear-gradient(#0b1030,#1c2358 70%,#2c3170)}
+.sky .golden{background:linear-gradient(#f7a35c,#ff9d7a 48%,#ffd0a1)}
+.sky .day{background:linear-gradient(#b4daf4,#e2ecec 52%,#fbe3ae)}
+.sky .high{background:linear-gradient(#8bcdfa,#c9e8fd 55%,#f3fbff)}
+[data-sky=night] .night,[data-sky=golden] .golden,[data-sky=day] .day,[data-sky=high] .high{opacity:1}
+
+.app{height:100vh;height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px;min-height:44px}
+header a{color:var(--soft);text-decoration:none;font-size:14px;padding:10px 8px 10px 0}
+.pill{margin-left:auto;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--panel);white-space:nowrap}
+.place{max-width:42%;font-size:14px;font-weight:600;padding:10px 0 10px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+
+header,.say,.hud{position:relative;z-index:1}
+.say{text-align:center;padding:6px 0 4px}
+.say h1{font-size:clamp(27px,8.4vw,38px);line-height:1.1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-wrap:balance}
+.say p{color:var(--soft);font-size:15.5px;margin-top:5px;min-height:1.4em;text-wrap:balance;transition:color 1.2s}
+.say .hint{font-size:13.5px;font-weight:600;color:var(--ink)}
+
+/* ---------- Dial. Layers rotate with one transform each; nothing re-lays out per frame. ---------- */
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:14px;container-type:size}
+.dial{position:relative;margin-top:14px;width:min(100cqh - 26px,100cqw - 58px,400px);aspect-ratio:1;touch-action:none;flex:none}
+.dial>*{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.spin{will-change:transform}
+.bloom{background:radial-gradient(circle closest-side at 50% 31%,var(--bloom),transparent);inset:-60%!important;width:220%!important;height:220%!important;pointer-events:none}
+.ring{fill:none;stroke:var(--line)}
+.tick{stroke:var(--ink);opacity:.45}
+.card{fill:var(--ink);font-weight:700;font-size:11px;text-anchor:middle;dominant-baseline:central}
+.card.n{font-size:13px}
+.track{fill:none;stroke:var(--sun);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.62}
+.arrow{fill:var(--ink);stroke:var(--ink);stroke-width:3;stroke-linejoin:round;transition:fill 1.2s,stroke 1.2s}
+.orb{fill:var(--sun);stroke:var(--ink);stroke-width:1.6}
+.flare{fill:none;stroke:var(--sun);stroke-width:2;stroke-dasharray:1.5 5.35;opacity:0;transition:opacity 1.2s}
+[data-sky=high] .flare{opacity:1}
+.below .arrow{fill:none;stroke-width:2;stroke-dasharray:4 4}
+.below .orb{fill:none;stroke:var(--sun);stroke-dasharray:3 3}
+.notch{fill:var(--ink)}
+.pulse{border-radius:50%;border:3px solid var(--sun);opacity:0;pointer-events:none}
+.locked .pulse{animation:pulse 1.8s ease-out infinite}
+.locked .notch{fill:var(--sun);stroke:var(--ink);stroke-width:1.2}
+@keyframes pulse{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.2)}}
+
+/* ---------- Elevation bar: -10° at the foot, 90° at the top ---------- */
+.elev{position:relative;width:44px;height:min(84cqh,300px);flex:none;font-size:11px;font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
+.elev .bar{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:9px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.elev .bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10%;background:var(--ink);opacity:.3}
+.elev b{position:absolute;left:19px;transform:translateY(50%);font-weight:600}
+.mark{position:absolute;inset:0;will-change:transform;pointer-events:none}
+.mark::after{content:"";position:absolute;bottom:0}
+#sunMark::after{left:-5px;width:22px;height:22px;margin-bottom:-11px;border-radius:50%;background:var(--sun);border:2px solid var(--ink)}
+#tiltMark::after{left:-9px;width:30px;height:5px;margin-bottom:-2.5px;border-radius:3px;background:var(--ink)}
+
+/* ---------- Bottom panel ---------- */
+.hud{background:var(--panel);border-radius:24px;padding:14px 16px 12px;margin-top:8px;transition:background 1.2s}
+.facts{display:grid;grid-template-columns:1.15fr .8fr 1.25fr;gap:4px 10px}
+.facts span{display:block;font-size:12px;color:var(--soft)}
+.facts strong{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rise{display:flex;justify-content:space-between;font-size:13.5px;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--soft)}
+.rise b{color:var(--ink)}
+.row{margin-top:8px}
+.row label{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;min-height:26px}
+.row label b{font-variant-numeric:tabular-nums}
+#nowBtn{font-size:13px;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--btn);color:var(--btn-ink);margin-left:8px}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;background:none;touch-action:pan-y;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:9px;background:var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:9px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
+.modes{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
+.modes button{min-height:44px;border-radius:14px;font-size:14.5px;font-weight:600;color:var(--soft)}
+.modes button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink)}
+
+/* ---------- Splash and location sheet ---------- */
+.splash{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;overflow:auto}
+.splash>div{width:min(100%,380px);text-align:center}
+.splash svg{width:min(48vw,26vh,190px);overflow:visible}
+.splash h1{font-size:clamp(32px,9.6vw,44px);line-height:1.06;letter-spacing:-.03em;margin:20px 0 12px;text-wrap:balance}
+.splash p{color:var(--soft);text-wrap:pretty}
+.go{display:block;width:100%;min-height:58px;border-radius:18px;background:var(--btn);color:var(--btn-ink);font-size:18px;font-weight:700;margin:24px 0 14px}
+.go:active{transform:scale(.98)}
+.go[disabled]{opacity:.7}
+.splash small{display:block;font-size:13.5px;color:var(--soft);line-height:1.5}
+.splash a{display:inline-block;margin-top:16px;padding:8px;color:var(--soft);font-size:14px}
+dialog{margin:auto;width:min(calc(100% - 32px),400px);max-height:86dvh;border:0;border-radius:24px;padding:22px;background:#fff;color:#15304a}
+dialog::backdrop{background:rgba(6,12,40,.55)}
+dialog h2{font-size:22px;letter-spacing:-.01em}
+dialog p{font-size:14.5px;color:#4a6075;margin:6px 0 14px}
+dialog input{width:100%;height:50px;border-radius:14px;border:1.5px solid #9fb0c0;padding:0 14px;font-size:16px;background:#fff;-webkit-user-select:text;user-select:text}
+dialog button{min-height:46px;font-weight:600}
+dialog :focus-visible{outline-color:#15304a}
+#hits button{display:block;width:100%;text-align:left;padding:0 6px;border-bottom:1px solid #dde5ec}
+#geoBtn{width:100%;background:#15304a;color:#fff;border-radius:14px;margin-top:14px}
+#closeBtn{width:100%;color:#4a6075}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+@media (max-height:640px){.hud{padding:10px 14px}.say p{font-size:14px}.row{margin-top:2px}.modes{margin-top:4px}}
+@media (max-height:500px) and (orientation:landscape){html,body{overflow:auto}.app{height:auto}.stage{height:300px;flex:none}}
+@media (prefers-reduced-motion:reduce){.locked .pulse{animation:none;opacity:.9}.sky i,body,.hud{transition-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i class="night"></i><i class="golden"></i><i class="day"></i><i class="high"></i></div>
+
+<section class="splash" id="splash">
+  <div>
+    <svg viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle class="ring" r="84" stroke-width="2"/>
+      <g transform="rotate(38)"><path class="arrow" d="M0-58 20-18 6-24 6 34-6 34-6-24-20-18Z"/><circle class="orb" cy="-84" r="14"/></g>
+    </svg>
+    <h1>Find the sun from any room</h1>
+    <p>Hold your phone flat and turn until the arrow points up. The top of your phone now faces the sun, even through walls and clouds.</p>
+    <button class="go" id="startBtn">Start SunPointer</button>
+    <small>Uses your location and compass. Both stay on this device. Never look straight at the sun.</small>
+    <a href="/products">Back to The Latent Space</a>
+  </div>
+</section>
+
+<main class="app" id="app" hidden>
+  <header>
+    <a href="/products" aria-label="Back to The Latent Space products">← TLS</a>
+    <span class="pill" id="pill">Manual</span>
+    <button class="place" id="placeBtn" aria-label="Change location">Location</button>
+  </header>
+
+  <div class="say"><h1 id="main">&nbsp;</h1><p id="sub"></p><p class="hint" id="hint" hidden></p></div>
+
+  <div class="stage" id="stage">
+    <div class="dial" id="dial">
+      <div class="bloom spin" id="bloom"></div>
+      <div class="pulse"></div>
+      <svg class="spin" id="card" viewBox="-100 -100 200 200" aria-hidden="true">
+        <circle class="ring" r="84" stroke-width="1.5"/><circle class="ring" r="50"/>
+        <path class="track" id="track"/><g id="ticks"></g>
+      </svg>
+      <svg class="spin" id="needle" viewBox="-100 -100 200 200" aria-hidden="true">
+        <path class="arrow" d="M0-46 17-10 5-15 5 34-5 34-5-15-17-10Z"/>
+        <circle class="flare" cy="-84" r="17"/><circle class="orb" cy="-84" r="11"/>
+      </svg>
+      <svg viewBox="-100 -100 200 200" aria-hidden="true"><path class="notch" d="M-7-111H7L0-99Z"/></svg>
+    </div>
+    <div class="elev" id="elev" role="img" aria-label="Height of the sun compared with phone tilt">
+      <div class="bar"></div>
+      <b style="bottom:100%">90°</b><b style="bottom:55%">45°</b><b style="bottom:10%">0°</b>
+      <div class="mark" id="sunMark"></div><div class="mark" id="tiltMark"></div>
+    </div>
+  </div>
+
+  <section class="hud">
+    <div class="facts">
+      <div><span>Sun bearing</span><strong id="fBear"></strong></div>
+      <div><span>Altitude</span><strong id="fAlt"></strong></div>
+      <div><span>Phase</span><strong id="fPhase"></strong></div>
+    </div>
+    <div class="rise"><span>Sunrise <b id="fRise"></b></span><span>Sunset <b id="fSet"></b></span></div>
+    <div class="row" id="faceRow" hidden>
+      <label for="face"><span>I'm facing</span><b id="faceOut"></b></label>
+      <input type="range" id="face" min="0" max="359" step="1" value="0">
+    </div>
+    <div class="row">
+      <label for="time"><span>See it later</span><span><b id="timeOut">Now</b><button id="nowBtn" hidden>Back to now</button></span></label>
+      <input type="range" id="time" min="0" max="1440" step="10" value="0">
+    </div>
+    <div class="modes" role="group" aria-label="Compass mode">
+      <button id="liveBtn" aria-pressed="false">Live Compass</button><button id="manBtn" aria-pressed="true">Manual Mode</button>
+    </div>
+  </section>
+  <div class="sr" aria-live="polite" id="live"></div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <h2 id="dlgT">Where are you?</h2>
+  <p id="dlgMsg">Search for a nearby city, or type coordinates such as 12.97, 77.59.</p>
+  <input id="q" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="City or coordinates" aria-label="City or coordinates">
+  <div id="hits"></div>
+  <button id="geoBtn">Use my location</button>
+  <button id="closeBtn">Cancel</button>
+</dialog>
+
+<script>
+/*! SunCalc 2.1.4 (sun functions only), https://github.com/mourner/suncalc
+Copyright (c) 2026, Volodymyr Agafonkin. All rights reserved.
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
+var SunCalc=(()=>{var S=Object.defineProperty;var _=Object.getOwnPropertyDescriptor;var $=Object.getOwnPropertyNames;var n0=Object.prototype.hasOwnProperty;var t0=(o,n)=>{for(var t in n)S(o,t,{get:n[t],enumerable:!0})},o0=(o,n,t,i)=>{if(n&&typeof n=="object"||typeof n=="function")for(let s of $(n))!n0.call(o,s)&&s!==t&&S(o,s,{get:()=>n[s],enumerable:!(i=_(n,s))||i.enumerable});return o};var e0=o=>o0(S({},"__esModule",{value:!0}),o);var p0={};t0(p0,{getPosition:()=>W,getTimes:()=>Y});var{PI:D,sin:d,cos:c,tan:U,asin:G,atan2:B,acos:s0,sqrt:c0,abs:b,round:K,floor:r0}=Math,a=D/180,P=1e3*60*60*24,Q=2440588,J=2451545;function I(o){return new Date((o+.5-Q)*P)}function q(o){return o.valueOf()/P-.5+Q-J}function i0(o){let n=2e3+o/365.2425,t;return n<1920?(t=n-1900,-2.79+t*(1.494119+t*(-.0598939+t*(.0061966-t*197e-6)))):n<1941?(t=n-1920,21.2+t*(.84493+t*(-.0761+t*.0020936))):n<1961?(t=n-1950,29.07+t*(.407+t*(-1/233+t/2547))):n<1986?(t=n-1975,45.45+t*(1.067+t*(-1/260-t/718))):n<2005?(t=n-2e3,63.86+t*(.3345+t*(-.060374+t*(.0017275+t*(651814e-9+t*2373599e-11))))):n<2050?(t=n-2e3,62.92+t*(.32217+t*.005589)):(t=(n-1820)/100,-20+32*t*t-.5628*(2150-n))}function x(o){return o+i0(o)/86400}function u0(o,n,t){return(B(d(o),c(o)*d(n)-U(t)*c(n))/a+540)%360}function V(o,n,t){return G(d(n)*d(t)+c(n)*c(t)*c(o))}function F(o,n){return a*(280.46061837+360.98564736629*o)-n}function a0(o){return o<0&&(o=0),2967e-7/U(o+.00312536/(o+.08901179))}function y(o){let n=o/36525,t=a*(280.46646+n*(36000.76983+n*3032e-7)),i=a*(357.52911+n*(35999.05029-n*1537e-7)),s=d(i),f=c(i),r=a*((1.914602-n*(.004817+n*14e-6))*s+(.019993-101e-6*n)*2*s*f+289e-6*s*(3-4*s*s)),l=a*(125.04-1934.136*n),e=t+r-a*(.00569+.00478*d(l)),m=a*(23.439291-n*(.0130042+n*(16e-8-n*504e-9)))+a*.00256*c(l);return{ra:B(c(m)*d(e),c(e)),dec:G(d(m)*d(e)),lon:e}}function W(o,n,t){let i=a*-t,s=a*n,f=q(o),r=y(x(f)),l=F(f,i)-r.ra,e=V(l,s,r.dec);return{azimuth:u0(l,s,r.dec),altitude:(e+a0(e))/a}}var R=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];var d0=9e-4;function f0(o){return-2.076*c0(o)/60}function l0(o){return o-2*D*K(o/(2*D))}function j(o,n){for(let t=0;t<3;t++){let i=l0(F(o,n)-y(x(o)).ra);o-=i/(2*D)}return o}function z(o,n,t,i,s,f,r,l,e){let m=d(o),N=i<s;if(!((i-m)*(s-m)<=0))return NaN;let M=(m-d(l)*d(e))/(c(l)*c(e)),H=M<=-1?D:M>=1?0:s0(M),u=f+(N?-H:H)/(2*D),w=t-n;for(;;){let T=y(x(u)),v=F(u,r)-T.ra,p=c(l)*c(T.dec),A=d(l)*d(T.dec)+p*c(v)-m;A<0===N?n=u:t=u;let h=A/(2*D*p*d(v));if(u+h>n&&u+h<t&&b(h)<=b(w)/2){if(w=h,u+=h,b(h)<1e-5)return u}else if(w=(t-n)/2,u=n+w,t-n<1e-8)return u}}function X(o,n){let t=n*6e4;return r0((o.valueOf()+t)/P)*P-t}function m0(o,n,t){let i=t===void 0?o.valueOf():X(o,t)+P/2,s=d0+n/(2*D);return j(K(q(i)-s)+s,n)}function Y(o,n,t,i=0,s){let f=a*-t,r=a*n,l=f0(i),e=m0(o,f,s),m=y(x(e)).dec,N=c(r-m),M=-c(r+y(x(e-.5)).dec),H=-c(r+y(x(e+.5)).dec),u=s===void 0?e-.5:q(X(o,s)),w=u+1,T=u<e-.5,v=w>e+.5,p=T?j(e-1,f):v?j(e+1,f):e,A=p===e?m:y(x(p)).dec,h=c(r-A),g={solarNoon:I(e+J),nadir:I((v&&p-.5<w?p:e)-.5+J)};for(let[k,C,Z]of R){let E=(k+l)*a,L=z(E,e-.5,e,M,N,e,f,r,m),O=z(E,e,e+.5,N,H,e,f,r,m);v&&!(L>=u)&&(L=z(E,e+.5,p,H,h,p,f,r,A)),T&&!(O<w)&&(O=z(E,p,e-.5,h,M,p,f,r,A)),g[C]=L>=u&&L<w?I(L+J):null,g[Z]=O>=u&&O<w?I(O+J):null}if(g.sunrise===null&&g.sunset===null){let k=V(0,r,m),C=(R[0][0]+l)*a;g.alwaysUp=k>C,g.alwaysDown=k<=C}return g}var h0=new Int32Array([0,0,1,0,6288774,-20905355,2,0,-1,0,1274027,-3699111,2,0,0,0,658314,-2955968,0,0,2,0,213618,-569925,0,1,0,0,-185116,48888,0,0,0,2,-114332,-3149,2,0,-2,0,58793,246158,2,-1,-1,0,57066,-152138,2,0,1,0,53322,-170733,2,-1,0,0,45758,-204586,0,1,-1,0,-40923,-129620,1,0,0,0,-34720,108743,0,1,1,0,-30383,104755,2,0,0,-2,15327,10321,0,0,1,2,-12528,0,0,0,1,-2,10980,79661,4,0,-1,0,10675,-34782,0,0,3,0,10034,-23210,4,0,-2,0,8548,-21636,2,1,-1,0,-7888,24208,2,1,0,0,-6766,30824,1,0,-1,0,-5163,-8379,1,1,0,0,4987,-16675,2,-1,1,0,4036,-12831,2,0,2,0,3994,-10445,4,0,0,0,3861,-11650,2,0,-3,0,3665,14403,0,1,-2,0,-2689,-7003,2,0,-1,2,-2602,0,2,-1,-2,0,2390,10056,1,0,1,0,-2348,6322,2,-2,0,0,2236,-9884,0,1,2,0,-2120,5751,0,2,0,0,-2069,0,2,-2,-1,0,2048,-4950,2,0,1,-2,-1773,4130,2,0,0,2,-1595,0,4,-1,-1,0,1215,-3958,0,0,2,2,-1110,0,3,0,-1,0,-892,3258,2,1,1,0,-810,2616,4,-1,-2,0,759,-1897,0,2,-1,0,-713,-2117,2,2,-1,0,-700,2354,2,1,-2,0,691,0,2,-1,0,-2,596,0,4,0,1,0,549,-1423,0,0,4,0,537,-1117,4,-1,0,0,520,-1571,1,0,-2,0,-487,-1739,2,1,0,-2,-399,0,0,0,2,-2,-381,-4421,1,1,1,0,351,0,3,0,-2,0,-340,0,4,0,-3,0,330,0,2,-1,2,0,327,0,0,2,1,0,-323,1165,1,1,-1,0,299,0,2,0,3,0,294,0,2,0,-1,-2,0,8752]),D0=new Int32Array([0,0,0,1,5128122,0,0,1,1,280602,0,0,1,-1,277693,2,0,0,-1,173237,2,0,-1,1,55413,2,0,-1,-1,46271,2,0,0,1,32573,0,0,2,1,17198,2,0,1,-1,9266,0,0,2,-1,8822,2,-1,0,-1,8216,2,0,-2,-1,4324,2,0,1,1,4200,2,1,0,-1,-3359,2,-1,-1,1,2463,2,-1,0,1,2211,2,-1,-1,-1,2065,0,1,-1,-1,-1870,4,0,-1,-1,1828,0,1,0,1,-1794,0,0,0,3,-1749,0,1,-1,1,-1565,1,0,0,1,-1491,0,1,1,1,-1475,0,1,1,-1,-1410,0,1,0,-1,-1344,1,0,0,-1,-1335,0,0,3,1,1107,4,0,0,-1,1021,4,0,-1,1,833,0,0,1,-3,777,4,0,-2,1,671,2,0,0,-3,607,2,0,2,-1,596,2,-1,1,-1,491,2,0,-2,1,-451,0,0,3,-1,439,2,0,2,1,422,2,0,-3,-1,421,2,1,-1,1,-366,2,1,0,1,-351,4,0,0,1,331,2,-1,1,1,315,2,-2,0,-1,302,0,0,1,3,-283,2,1,1,-1,-229,1,1,0,-1,223,1,1,0,1,223,0,1,-2,-1,-220,2,1,-1,-1,-220,1,0,1,1,-185,2,-1,-2,-1,181,0,1,2,1,-177,4,0,-2,-1,176,4,-1,-1,-1,166,1,0,1,-1,-164,4,0,1,-1,132,1,0,-1,-1,-119,4,-1,0,-1,115,2,-2,0,1,107]);return e0(p0);})();
+</script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const RAD = Math.PI / 180;
+const mod360 = d => ((d % 360) + 360) % 360;
+const signed = d => mod360(d + 180) - 180;            // shortest signed turn, -180..180
+const POINTS = ["N","NE","E","SE","S","SW","W","NW"];
+const WORDS = ["north","north-east","east","south-east","south","south-west","west","north-west"];
+const oct = d => Math.round(mod360(d) / 45) % 8;
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };   // skip needless DOM writes
+
+/* ======================================================================
+   CIRCULAR SMOOTHING
+   Averaging raw degrees breaks at north: halfway between 359 and 1 would
+   come out as 180. So the angle is stored as a point on the unit circle and
+   the exponential moving average runs on its sin and cos; atan2 turns the
+   result back into degrees. The needle always takes the short way round.
+   The blend factor depends on elapsed time, so 60 Hz and 120 Hz screens
+   feel the same.
+   ====================================================================== */
+class Angle {
+  constructor(tau) { this.tau = tau; this.target = 0; this.s = null; this.c = 1; }
+  set(deg) { this.target = deg; if (this.s === null) this.snap(); }
+  snap() { this.s = Math.sin(this.target * RAD); this.c = Math.cos(this.target * RAD); }
+  step(dt) {                                         // returns true while still moving
+    const k = 1 - Math.exp(-dt / this.tau);
+    const ts = Math.sin(this.target * RAD), tc = Math.cos(this.target * RAD);
+    this.s += (ts - this.s) * k; this.c += (tc - this.c) * k;
+    if (Math.hypot(this.s, this.c) < 0.02) {         // exactly opposite: step off the centre
+      this.s += tc * 0.05; this.c -= ts * 0.05;
+    }
+    if (Math.abs(signed(this.target - this.deg)) < 0.05) { this.snap(); return false; }
+    return true;
+  }
+  get deg() { return mod360(Math.atan2(this.s, this.c) / RAD); }
+}
+
+/* ======================================================================
+   MAGNETIC NORTH -> TRUE NORTH
+   Phone browsers report headings from magnetic north; the sun's bearing is
+   from true north. The gap (declination) is about 1 degree in Bengaluru,
+   15 in Seattle and 27 in Cape Town. These are the public-domain World
+   Magnetic Model 2025 coefficients to degree 8, advanced to mid-2027.
+   ====================================================================== */
+const WG=[-29322,-1387,-2586,2938,1629,1358,-2415,1245,415,891,794,41,-267,-5,-232,372,187,-137,-136,23,64,63,79,-113,-43,16,-58,80,-77,-9,61,16,1,-13,16,23,11,-17,3,-22,18,16,-17,1];
+const WH=[0,4492,0,-3203,-845,0,-47,237,-560,0,276,-124,216,-387,0,44,226,-122,47,111,0,-18,13,48,-58,13,75,0,-47,-13,-3,23,-10,-24,-3,0,7,-11,10,-9,11,-1,-4,4];
+function declination(lat, lng) {
+  const t = (90 - Math.max(-89.9, Math.min(89.9, lat))) * RAD, p = lng * RAD, c = Math.cos(t), s = Math.sin(t);
+  const P = [[1]], D = [[0]];
+  let north = 0, east = 0, i = 0;
+  for (let n = 1; n <= 8; n++) {
+    P[n] = []; D[n] = [];
+    for (let m = 0; m <= n; m++, i++) {
+      if (m === n) {
+        const f = n > 1 ? Math.sqrt((2 * n - 1) / (2 * n)) : 1;
+        P[n][m] = f * s * P[n-1][n-1];
+        D[n][m] = f * (s * D[n-1][n-1] + c * P[n-1][n-1]);
+      } else {
+        const a = 2 * n - 1, q = Math.sqrt(n * n - m * m), far = m <= n - 2;
+        const b = far ? Math.sqrt((n - 1) ** 2 - m * m) : 0;
+        P[n][m] = (a * c * P[n-1][m] - b * (far ? P[n-2][m] : 0)) / q;
+        D[n][m] = (a * (c * D[n-1][m] - s * P[n-1][m]) - b * (far ? D[n-2][m] : 0)) / q;
+      }
+      const C = Math.cos(m * p), S = Math.sin(m * p);
+      north += (WG[i] * C + WH[i] * S) * D[n][m];
+      east += m * (WG[i] * S - WH[i] * C) * P[n][m] / s;
+    }
+  }
+  return Math.atan2(east, north) / RAD;
+}
+
+/* ======================================================================
+   STATE
+   ====================================================================== */
+const heading = new Angle(0.11), bearing = new Angle(0.18), tilt = new Angle(0.12);
+const S = { mode: "manual", source: "", loc: null, decl: 0, alt: 0, offset: 0, locked: false,
+            manualHeading: 0, accuracy: null, sensor: "unknown", userChoseManual: false };
+
+/* ======================================================================
+   COMPASS MANAGER: one path for iOS and Android, chosen by capability,
+   never by user-agent sniffing.
+
+   iOS (WebKit)  requestPermission() exists and must be called inside a tap.
+                 Events carry webkitCompassHeading: already clockwise from
+                 north, so it is used as is.
+   Android       No prompt. "deviceorientationabsolute" gives alpha relative
+                 to north but counted ANTI-clockwise, hence 360 - alpha.
+                 Plain "deviceorientation" counts only if event.absolute is
+                 true; otherwise alpha starts from an arbitrary direction.
+   Neither       No usable reading within 2 s means Manual Mode.
+   ====================================================================== */
+const Compass = {
+  listening: false, gotAbsolute: false, timer: 0,
+
+  // Call synchronously from a tap: iOS rejects the request otherwise.
+  async start() {
+    const DOE = window.DeviceOrientationEvent;
+    if (typeof DOE === "undefined") return this.fail("none");
+    if (typeof DOE.requestPermission === "function") {
+      let answer = "denied";
+      try { answer = await DOE.requestPermission(); } catch (e) { /* treated as denied */ }
+      // Some browsers say "denied" yet still send readings, so keep listening: read() goes live if any come.
+      if (answer !== "granted") this.fail("denied");
+    }
+    if (!this.listening) {
+      this.listening = true;
+      addEventListener("deviceorientationabsolute", e => this.read(e, true));
+      addEventListener("deviceorientation", e => this.read(e, false));
+    }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (S.sensor === "unknown") this.fail("none"); }, 2000);
+  },
+
+  fail(why) { S.sensor = why; setMode("manual"); },
+
+  read(e, absoluteEvent) {
+    let h, source;
+    if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) {
+      h = e.webkitCompassHeading; source = "iOS Compass";
+      S.accuracy = e.webkitCompassAccuracy;
+    } else {
+      if (absoluteEvent) this.gotAbsolute = true;
+      else if (this.gotAbsolute || e.absolute !== true) return;   // relative alpha is not a compass
+      if (e.alpha === null || e.alpha === undefined) return;      // desktops fire one empty event
+      h = (360 - e.alpha) % 360; source = "Android Absolute";
+      // Tipped past vertical, the top edge leans back over the user and faces the other way.
+      if (Math.abs(e.beta) > 90) h += 180;
+    }
+    S.source = source;
+    heading.sensor = mod360(h + S.decl);                          // magnetic -> true north
+    // Elevation of the phone's top edge. asin(sin(beta)) folds past-vertical tilts back below 90.
+    if (e.beta !== null && e.beta !== undefined) tilt.set(Math.asin(Math.sin(e.beta * RAD)) / RAD);
+    if (S.sensor !== "ok") { S.sensor = "ok"; if (!S.userChoseManual) setMode("live"); }
+    if (S.mode === "live") { heading.set(heading.sensor); kick(); }
+  }
+};
+
+function setMode(mode) {
+  S.mode = mode;
+  const live = mode === "live";
+  if (live && heading.sensor !== undefined) heading.set(heading.sensor);
+  if (!live) heading.set(S.manualHeading);
+  $("liveBtn").setAttribute("aria-pressed", live);
+  $("manBtn").setAttribute("aria-pressed", !live);
+  $("faceRow").hidden = live;
+  $("tiltMark").hidden = !live;
+  setText($("pill"), live ? S.source : "Manual");
+  kick();
+}
+
+/* ======================================================================
+   SUN
+   SunCalc 2.x returns DEGREES clockwise from NORTH. (1.x used radians from
+   south; the old "+180" conversion would point this arrow backwards.)
+   ====================================================================== */
+const shownDate = () => new Date(Date.now() + S.offset * 60000);
+const HORIZON = -0.35;           // apparent altitude at SunCalc's own sunrise and sunset
+const SKY = { night: "#0b1030", golden: "#f7a35c", day: "#b4daf4", high: "#8bcdfa" };
+
+function clock(d, withDay) {
+  if (!d) return null;
+  const o = { hour: "numeric", minute: "2-digit" };
+  if (withDay) o.weekday = "short";
+  if (S.loc.tz) o.timeZone = S.loc.tz;                // a chosen city shows its own local time
+  return d.toLocaleTimeString([], o);
+}
+
+function updateSun() {
+  if (!S.loc) return;
+  const { lat, lng } = S.loc, d = shownDate();
+  const pos = SunCalc.getPosition(d, lat, lng), t = SunCalc.getTimes(d, lat, lng);
+  bearing.set(pos.azimuth); S.alt = pos.altitude;
+  const alt = pos.altitude, up = alt >= HORIZON;
+
+  const sky = alt < -6 ? "night" : alt < 15 ? "golden" : alt <= 40 ? "day" : "high";
+  if (document.documentElement.dataset.sky !== sky) {
+    document.documentElement.dataset.sky = sky;
+    document.querySelector("meta[name=theme-color]").content = SKY[sky];
+  }
+  $("dial").classList.toggle("below", !up);
+
+  setText($("fBear"), `${Math.round(pos.azimuth) % 360}° ${POINTS[oct(pos.azimuth)]}`);
+  setText($("fAlt"), `${Math.round(alt) || 0}°`.replace("-", "−"));
+  setText($("fPhase"), !up ? "Below Horizon" : alt < 6 ? "Golden Hour" : "Daylight");
+  const none = t.alwaysUp ? "up all day" : t.alwaysDown ? "down all day" : "none";
+  setText($("fRise"), clock(t.sunrise) || none);
+  setText($("fSet"), clock(t.sunset) || none);
+  setText($("timeOut"), S.offset ? clock(d, true) : "Now");
+  $("nowBtn").hidden = !S.offset;
+
+  // Bar spans -10..90; percentages are of the bar's own height, so no layout reads are needed.
+  $("sunMark").style.transform = `translateY(${-(Math.max(-10, Math.min(90, alt)) + 10)}%)`;
+
+  // Band on the rim: every direction the sun shines from today.
+  const key = `${lat},${lng},${t.solarNoon.toDateString()}`;
+  if (key !== updateSun.key) {
+    updateSun.key = key;
+    const a = t.sunrise ? +t.sunrise : +t.nadir, b = t.sunset ? +t.sunset : a + 864e5;
+    let path = "";
+    if (!t.alwaysDown) for (let i = 0; i <= 96; i++) {
+      const z = SunCalc.getPosition(new Date(a + (b - a) * i / 96), lat, lng).azimuth * RAD;
+      path += `${i ? "L" : "M"}${(84 * Math.sin(z)).toFixed(1)} ${(-84 * Math.cos(z)).toFixed(1)}`;
+    }
+    $("track").setAttribute("d", path);
+  }
+  kick();
+}
+
+/* ======================================================================
+   RENDER LOOP: runs at the display's refresh rate while something moves,
+   then sleeps to save battery. Only transforms change per frame.
+   ====================================================================== */
+let raf = 0, last = 0;
+function kick() { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
+  let moving = false;
+  for (const a of [heading, bearing, tilt]) if (a.s !== null && a.step(dt)) moving = true;
+
+  if (S.loc) {
+    const h = heading.s === null ? 0 : heading.deg;
+    const rot = mod360(bearing.deg - h);              // arrow angle from the phone's top edge
+    $("card").style.transform = `rotate(${-h}deg)`;
+    $("needle").style.transform = $("bloom").style.transform = `rotate(${rot}deg)`;
+    if (S.mode === "live" && tilt.s !== null)
+      $("tiltMark").style.transform = `translateY(${-(Math.max(-10, Math.min(90, signed(tilt.deg))) + 10)}%)`;
+    guide(signed(rot), h);
+  }
+  raf = moving ? requestAnimationFrame(frame) : 0;
+}
+
+function guide(diff, h) {
+  const live = S.mode === "live", up = S.alt >= HORIZON, later = S.offset > 0;
+  // Lock within 8 degrees, release at 11, so it doesn't flicker on the edge.
+  const locked = Math.abs(diff) <= (S.locked ? 11 : 8);
+  if (locked !== S.locked) {
+    S.locked = locked;
+    $("dial").classList.toggle("locked", locked);
+    if (locked && live) {
+      if (navigator.vibrate) navigator.vibrate(25);
+      $("live").textContent = "Locked on. The top of your phone faces the sun.";
+    } else $("live").textContent = "";
+  }
+  const dir = WORDS[oct(bearing.deg)], n = Math.round(Math.abs(diff));
+  let main, sub;
+  if (live) {
+    main = locked ? "Locked on" : `Turn ${diff > 0 ? "right" : "left"} ${n}°`;
+    if (!up) sub = `Below Horizon: the sun is ${Math.round(-S.alt)}° under the ground that way`;
+    else {
+      const lift = Math.round(S.alt - signed(tilt.s === null ? 0 : tilt.deg));
+      if (!locked) sub = `The sun is ${dir}, ${Math.round(S.alt)}° up`;
+      else if (Math.abs(lift) <= 6) sub = later ? "The sun will be exactly there" : "Pointing right at the sun";
+      else sub = `${lift > 0 ? "Raise" : "Lower"} the top of your phone ${Math.abs(lift)}°`;
+    }
+  } else {
+    main = `${later ? "Sun will be" : "Sun is"} ${dir}`;
+    sub = !up ? `Below Horizon, ${Math.round(-S.alt)}° under the ground` : locked ? "You're facing the sun" : "Turn the dial to match the way you face";
+  }
+  setText($("main"), main); setText($("sub"), sub);
+
+  let hint = "";
+  if (live && matchMedia("(orientation:landscape) and (max-height:500px)").matches) hint = "Hold your phone upright, not sideways";
+  else if (live && S.accuracy !== null && (S.accuracy < 0 || S.accuracy > 20)) hint = "Compass unsure: move your phone in a figure of eight";
+  else if (!live && S.sensor === "denied" && matchMedia("(pointer:coarse)").matches) hint = "Compass blocked. Reopen this tab and tap Allow";
+  else if (!live && S.sensor !== "ok" && S.sensor !== "unknown") hint = "No compass here. Open this page on a phone";
+  setText($("hint"), hint); $("hint").hidden = !hint;
+
+  const f = Math.round(h) % 360;
+  if (!live) setText($("faceOut"), `${f}° ${POINTS[oct(f)]}`);
+}
+
+/* ======================================================================
+   LOCATION: device GPS, else a built-in city list or typed coordinates.
+   The last place is kept in this browser only, so return visits are instant.
+   ====================================================================== */
+const CITIES = `Bengaluru|12.97|77.59|Asia/Kolkata;Mumbai|19.08|72.88|Asia/Kolkata;Delhi|28.61|77.21|Asia/Kolkata;Kolkata|22.57|88.36|Asia/Kolkata;Chennai|13.08|80.27|Asia/Kolkata;Hyderabad|17.39|78.49|Asia/Kolkata;Pune|18.52|73.86|Asia/Kolkata;Ahmedabad|23.02|72.57|Asia/Kolkata;Jaipur|26.91|75.79|Asia/Kolkata;Lucknow|26.85|80.95|Asia/Kolkata;Kochi|9.93|76.27|Asia/Kolkata;Guwahati|26.14|91.74|Asia/Kolkata;Bhopal|23.26|77.41|Asia/Kolkata;Chandigarh|30.73|76.78|Asia/Kolkata;Siliguri|26.73|88.4|Asia/Kolkata;Dhaka|23.81|90.41|Asia/Dhaka;Kathmandu|27.72|85.32|Asia/Kathmandu;Colombo|6.93|79.86|Asia/Colombo;Karachi|24.86|67|Asia/Karachi;Lahore|31.55|74.34|Asia/Karachi;Dubai|25.2|55.27|Asia/Dubai;Riyadh|24.71|46.68|Asia/Riyadh;Doha|25.29|51.53|Asia/Qatar;Tehran|35.69|51.39|Asia/Tehran;Istanbul|41.01|28.98|Europe/Istanbul;Tel Aviv|32.09|34.78|Asia/Jerusalem;Cairo|30.04|31.24|Africa/Cairo;Lagos|6.52|3.38|Africa/Lagos;Nairobi|-1.29|36.82|Africa/Nairobi;Johannesburg|-26.2|28.05|Africa/Johannesburg;Cape Town|-33.92|18.42|Africa/Johannesburg;Casablanca|33.57|-7.59|Africa/Casablanca;London|51.51|-0.13|Europe/London;Edinburgh|55.95|-3.19|Europe/London;Dublin|53.35|-6.26|Europe/Dublin;Paris|48.86|2.35|Europe/Paris;Amsterdam|52.37|4.9|Europe/Amsterdam;Berlin|52.52|13.4|Europe/Berlin;Munich|48.14|11.58|Europe/Berlin;Zurich|47.37|8.54|Europe/Zurich;Vienna|48.21|16.37|Europe/Vienna;Madrid|40.42|-3.7|Europe/Madrid;Barcelona|41.39|2.17|Europe/Madrid;Lisbon|38.72|-9.14|Europe/Lisbon;Rome|41.9|12.5|Europe/Rome;Athens|37.98|23.73|Europe/Athens;Warsaw|52.23|21.01|Europe/Warsaw;Stockholm|59.33|18.07|Europe/Stockholm;Oslo|59.91|10.75|Europe/Oslo;Helsinki|60.17|24.94|Europe/Helsinki;Reykjavik|64.15|-21.94|Atlantic/Reykjavik;Moscow|55.76|37.62|Europe/Moscow;Singapore|1.35|103.82|Asia/Singapore;Kuala Lumpur|3.14|101.69|Asia/Kuala_Lumpur;Bangkok|13.76|100.5|Asia/Bangkok;Jakarta|-6.21|106.85|Asia/Jakarta;Manila|14.6|120.98|Asia/Manila;Hong Kong|22.32|114.17|Asia/Hong_Kong;Shanghai|31.23|121.47|Asia/Shanghai;Beijing|39.9|116.41|Asia/Shanghai;Seoul|37.57|126.98|Asia/Seoul;Tokyo|35.68|139.69|Asia/Tokyo;Osaka|34.69|135.5|Asia/Tokyo;Sydney|-33.87|151.21|Australia/Sydney;Melbourne|-37.81|144.96|Australia/Melbourne;Brisbane|-27.47|153.03|Australia/Brisbane;Perth|-31.95|115.86|Australia/Perth;Auckland|-36.85|174.76|Pacific/Auckland;Honolulu|21.31|-157.86|Pacific/Honolulu;Anchorage|61.22|-149.9|America/Anchorage;Vancouver|49.28|-123.12|America/Vancouver;Seattle|47.61|-122.33|America/Los_Angeles;San Francisco|37.77|-122.42|America/Los_Angeles;Los Angeles|34.05|-118.24|America/Los_Angeles;Phoenix|33.45|-112.07|America/Phoenix;Denver|39.74|-104.99|America/Denver;Dallas|32.78|-96.8|America/Chicago;Houston|29.76|-95.37|America/Chicago;Chicago|41.88|-87.63|America/Chicago;Atlanta|33.75|-84.39|America/New_York;Miami|25.76|-80.19|America/New_York;Washington DC|38.91|-77.04|America/New_York;New York|40.71|-74.01|America/New_York;Boston|42.36|-71.06|America/New_York;Toronto|43.65|-79.38|America/Toronto;Montreal|45.5|-73.57|America/Toronto;Mexico City|19.43|-99.13|America/Mexico_City;Bogota|4.71|-74.07|America/Bogota;Lima|-12.05|-77.04|America/Lima;Santiago|-33.45|-70.67|America/Santiago;Buenos Aires|-34.6|-58.38|America/Argentina/Buenos_Aires;Sao Paulo|-23.55|-46.63|America/Sao_Paulo;Rio de Janeiro|-22.91|-43.17|America/Sao_Paulo`
+  .split(";").map(r => { const [name, lat, lng, tz] = r.split("|"); return { name, lat: +lat, lng: +lng, tz }; });
+
+function setLoc(loc) {
+  S.loc = loc; S.decl = declination(loc.lat, loc.lng);
+  try { localStorage.setItem("sunpointer.loc", JSON.stringify(loc)); } catch (e) { /* private mode */ }
+  setText($("placeBtn"), loc.name);
+  if ($("dlg").open) $("dlg").close();
+  $("splash").hidden = true; $("app").hidden = false;
+  updateSun(); keepAwake();
+}
+
+const locate = () => new Promise((ok, no) => {
+  if (!navigator.geolocation) return no({ code: 2 });
+  // Coarse and cached is plenty: 10 km moves the sun by under 0.1 degrees, and it answers far faster.
+  navigator.geolocation.getCurrentPosition(
+    p => ok({ name: "My location", lat: p.coords.latitude, lng: p.coords.longitude, gps: true }), no,
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 6e5 });
+});
+
+function askPlace(msg) {
+  setText($("dlgMsg"), msg || "Search for a nearby city, or type coordinates such as 12.97, 77.59.");
+  $("q").value = ""; search();
+  $("closeBtn").hidden = !S.loc;
+  if (!$("dlg").open) $("dlg").showModal();
+}
+
+function matches() {
+  const q = $("q").value.trim();
+  const m = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  if (m) {
+    const lat = +m[1], lng = +m[2];
+    return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [{ name: `${lat}, ${lng}`, lat, lng }] : [];
+  }
+  const s = q.toLowerCase();
+  return CITIES.filter(c => c.name.toLowerCase().includes(s))
+    .sort((a, b) => b.name.toLowerCase().startsWith(s) - a.name.toLowerCase().startsWith(s)).slice(0, 4);
+}
+function search() {
+  const list = matches();
+  $("hits").replaceChildren(...list.map(c => {
+    const b = document.createElement("button"); b.textContent = c.name; b.onclick = () => setLoc(c); return b;
+  }));
+  if (!list.length) {
+    const p = document.createElement("p"); p.style.marginTop = "10px";
+    p.textContent = "No match. Try a bigger city nearby, or latitude, longitude."; $("hits").append(p);
+  }
+}
+$("q").oninput = search;
+$("q").onkeydown = e => { if (e.key === "Enter") { const m = matches()[0]; if (m && $("q").value.trim()) setLoc(m); } };
+$("dlg").oncancel = e => { if (!S.loc && $("splash").hidden) e.preventDefault(); };
+$("closeBtn").onclick = () => $("dlg").close();
+$("placeBtn").onclick = () => askPlace();
+$("geoBtn").onclick = async () => {
+  setText($("geoBtn"), "Finding you…"); $("geoBtn").disabled = true;
+  try { setLoc(await locate()); }
+  catch (e) { setText($("dlgMsg"), "Your browser didn't share a location. Pick a city below instead."); }
+  setText($("geoBtn"), "Use my location"); $("geoBtn").disabled = false;
+};
+
+/* ======================================================================
+   CONTROLS
+   ====================================================================== */
+$("startBtn").onclick = () => {
+  Compass.start();                                    // first, while the tap still counts for iOS
+  const fresh = locate();
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("sunpointer.loc")); } catch (e) { /* none */ }
+  if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+    setLoc(saved);                                    // instant start; a GPS fix refines it quietly
+    fresh.then(l => { if (S.loc === saved && saved.gps) setLoc(l); }, () => {});
+    return;
+  }
+  setText($("startBtn"), "Finding the sun…"); $("startBtn").disabled = true;
+  fresh.then(l => { if (!S.loc) setLoc(l); },
+             () => { if (!S.loc) askPlace("We couldn't get your location. Pick a nearby city, or type coordinates such as 12.97, 77.59."); })
+       .finally(() => { setText($("startBtn"), "Start SunPointer"); $("startBtn").disabled = false; });
+};
+$("liveBtn").onclick = () => {
+  S.userChoseManual = false;
+  if (S.sensor === "ok") setMode("live"); else Compass.start();
+};
+$("manBtn").onclick = () => {
+  S.userChoseManual = true; clearTimeout(Compass.timer);
+  if (S.mode === "live") S.manualHeading = heading.deg;            // carry on from the current direction
+  $("face").value = Math.round(S.manualHeading) % 360; setMode("manual");
+};
+$("face").oninput = e => { S.manualHeading = +e.target.value; heading.set(S.manualHeading); kick(); };
+$("time").oninput = e => { S.offset = +e.target.value; updateSun(); };
+$("nowBtn").onclick = e => { e.preventDefault(); S.offset = 0; $("time").value = 0; updateSun(); };
+
+// Manual Mode: drag anywhere on the dial to spin it.
+let grab = null;
+const at = e => { const r = $("dial").getBoundingClientRect(); return Math.atan2(e.clientX - r.x - r.width / 2, r.y + r.height / 2 - e.clientY) / RAD; };
+$("dial").onpointerdown = e => { if (S.mode === "manual") { grab = at(e); $("dial").setPointerCapture(e.pointerId); } };
+$("dial").onpointermove = e => {
+  if (grab === null) return;
+  const a = at(e); S.manualHeading = mod360(S.manualHeading - signed(a - grab)); grab = a;
+  heading.set(S.manualHeading); $("face").value = Math.round(S.manualHeading) % 360; kick();
+};
+$("dial").onpointerup = $("dial").onpointercancel = () => { grab = null; };
+
+// Keep the screen on while pointing; browsers drop the lock when the tab is hidden.
+async function keepAwake() { try { await navigator.wakeLock.request("screen"); } catch (e) { /* optional */ } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loc) { updateSun(); keepAwake(); } });
+setInterval(() => { if (!document.hidden) updateSun(); }, 15000);
+
+// Dial face: ticks every 15 degrees plus N E S W.
+let ticks = "";
+for (let a = 0; a < 360; a += 15) if (a % 90) ticks += `<line class="tick" y1="-70" y2="${a % 45 ? -66 : -62}" transform="rotate(${a})"/>`;
+["N","E","S","W"].forEach((l, i) => ticks += `<text class="card${i ? "" : " n"}" transform="rotate(${i * 90}) translate(0 -65)">${l}</text>`);
+$("ticks").innerHTML = ticks;
+heading.set(0);
+// Splash sky follows the local clock until the real sun takes over.
+const hr = new Date().getHours();
+document.documentElement.dataset.sky = hr < 6 || hr > 18 ? "night" : hr < 8 || hr > 16 ? "golden" : hr < 10 || hr > 14 ? "day" : "high";
+})();
+</script>
+</body>
+</html>

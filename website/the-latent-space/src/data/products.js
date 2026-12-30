@@ -54,4 +54,17 @@ export const PRODUCTS = [
     model: "Deterministic detectors · 12-scenario benchmark",
     privacy: "Local-first · SQLite · no telemetry",
   },
+  {
+    id: "sunpointer",
+    number: "PRODUCT 006",
+    title: "SunPointer",
+    category: "MOBILE TOOL · LIVE COMPASS",
+    description: "Stand in any room, turn until the arrow points up, and your phone faces the sun. Slide ahead to see where the light will be later today.",
+    status: "Live now",
+    route: "/products/sunpointer",
+    // Standalone static page in public/, so it opens with a normal link instead of the router.
+    standalone: true,
+    model: "Solar geometry · no AI model",
+    privacy: "Location stays on your device",
+  },
 ];
