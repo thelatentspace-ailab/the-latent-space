@@ -357,24 +357,24 @@ let sky = { key: "", today: null, months: null };
 async function loadSky() {
   const lat = R.loc.lat.toFixed(2), lng = R.loc.lng.toFixed(2), key = lat + "," + lng; if (sky.key === key) return;
   const mine = sky = { key, today: null, months: null }, again = () => { if (sky === mine) drawDay(); };
-  getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=direct_normal_irradiance_instant&past_days=1&forecast_days=2&timeformat=unixtime`)
-    .then(j => { mine.today = { t: j.hourly.time, v: j.hourly.direct_normal_irradiance_instant }; again(); }).catch(() => {});
-  try { const c = JSON.parse(localStorage.getItem("homesun.sky." + key)); if (c && c.length === 12 && c.every(m => m.length === 24)) { mine.months = c; return again(); } } catch (e) { /* fetch it */ }
+  getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=direct_normal_irradiance_instant,shortwave_radiation_instant&past_days=1&forecast_days=2&timeformat=unixtime`)
+    .then(j => { mine.today = { t: j.hourly.time, v: j.hourly.direct_normal_irradiance_instant, all: j.hourly.shortwave_radiation_instant }; again(); }).catch(() => {});
+  try { const c = JSON.parse(localStorage.getItem("homesun.sky2." + key)); if (c && c.length === 24 && c.every(m => m.length === 24)) { mine.months = c; return again(); } } catch (e) { /* fetch it */ }
   const end = new Date(Date.now() - 7 * DAY), day = d => d.toISOString().slice(0, 10);
-  getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${day(new Date(+end - 364 * DAY))}&end_date=${day(end)}&hourly=direct_normal_irradiance&timeformat=unixtime`).then(j => {
-    const sum = Array.from({ length: 12 }, () => new Float64Array(24)), n = Array.from({ length: 12 }, () => new Uint16Array(24));
-    j.hourly.time.forEach((t, i) => { const v = j.hourly.direct_normal_irradiance[i]; if (v === null) return; const d = new Date(t * 1000); sum[d.getUTCMonth()][d.getUTCHours()] += v; n[d.getUTCMonth()][d.getUTCHours()]++; });
+  getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${day(new Date(+end - 364 * DAY))}&end_date=${day(end)}&hourly=direct_normal_irradiance,shortwave_radiation&timeformat=unixtime`).then(j => {
+    const sum = Array.from({ length: 24 }, () => new Float64Array(24)), n = Array.from({ length: 24 }, () => new Uint16Array(24));   // 12 months of beam, then 12 of everything
+    [j.hourly.direct_normal_irradiance, j.hourly.shortwave_radiation].forEach((a, half) => j.hourly.time.forEach((t, i) => { if (a[i] === null) return; const d = new Date(t * 1000), m = d.getUTCMonth() + half * 12, h = d.getUTCHours(); sum[m][h] += a[i]; n[m][h]++; }));
     mine.months = sum.map((m, i) => Array.from(m, (v, h) => Math.round(n[i][h] ? v / n[i][h] : 0)));   // by UTC hour; each value averages the hour before it
-    try { localStorage.setItem("homesun.sky." + key, JSON.stringify(mine.months)); } catch (e) { /* private mode */ } again();
+    try { localStorage.setItem("homesun.sky2." + key, JSON.stringify(mine.months)); } catch (e) { /* private mode */ } again();
   }).catch(() => {});
 }
-/* The sun's usual (or forecast) strength at a moment, clouds included; null when we only know the clear-sky figure. */
-function realSun(ms, month) {
+/* Strength at a moment, clouds included; null when we only know the clear-sky figure. all = everything reaching open ground, not just the beam. */
+function realSun(ms, month, all) {
   if (month === null) {
-    const d = sky.today; if (!d) return null; const i = d.t.findIndex(v => v * 1000 > ms) - 1; if (i < 0 || d.v[i] === null || d.v[i + 1] === null) return null;
-    return mix(d.v[i], d.v[i + 1], (ms / 1000 - d.t[i]) / (d.t[i + 1] - d.t[i]));
+    const d = sky.today, v = d && (all ? d.all : d.v); if (!v) return null; const i = d.t.findIndex(x => x * 1000 > ms) - 1; if (i < 0 || v[i] == null || v[i + 1] == null) return null;
+    return mix(v[i], v[i + 1], (ms / 1000 - d.t[i]) / (d.t[i + 1] - d.t[i]));
   }
-  if (!sky.months) return null; const x = ((ms / 36e5 + .5) % 24 + 24) % 24, h = Math.floor(x); return mix(sky.months[month][h], sky.months[month][(h + 1) % 24], x - h);
+  const c = sky.months && sky.months[month + (all ? 12 : 0)]; if (!c) return null; const x = ((ms / 36e5 + .5) % 24 + 24) % 24, h = Math.floor(x); return mix(c[h], c[(h + 1) % 24], x - h);
 }
 
 const LO = 5, HI = 20;                                              // chart shows 5 AM to 8 PM in half hours
@@ -443,15 +443,18 @@ let picked = null;                                                   // null = t
 const WORDS = [[110, "faint"], [280, "gentle"], [520, "strong"], [1e9, "very strong"]], word = w => WORDS.find(x => w < x[0])[1];
 function dayCurve(month) {
   const now = new Date(), tz = R.loc.tz, off = tzOffset(+now, tz) * 6e4, noon = month === null ? +now : Date.UTC(now.getFullYear(), month, 16, 12) - off;
-  const mid = Math.floor((noon + off) / DAY) * DAY - tzOffset(noon, tz) * 6e4, opens = ready(), clear = new Float32Array(288), real = new Float32Array(288), spot = new Float32Array(288); let known = false;
+  const mid = Math.floor((noon + off) / DAY) * DAY - tzOffset(noon, tz) * 6e4, opens = ready(), clear = new Float32Array(288), real = new Float32Array(288), spot = new Float32Array(288), open = new Float32Array(288); let known = false;
   for (let k = 0; k < 288; k++) {
     const ms = mid + k * 3e5, s = SunCalc.getPosition(new Date(ms), R.loc.lat, R.loc.lng), base = clearSun(s.altitude); if (!base) continue;
+    const g = realSun(ms, month, true); open[k] = g === null ? base * Math.sin(s.altitude * RAD) * 1.1 : g;
     const t = Math.max(0, ...opens.map(o => through(o, s.azimuth, s.altitude))), a = realSun(ms, month); if (a !== null) known = true;
     clear[k] = base * t; real[k] = (a === null ? base : Math.min(a, base * 1.15)) * t; if (t && opens.some(o => o.test(aim(s.azimuth - R.turn, s.altitude)))) spot[k] = 1;
   }
-  return { clear, real, spot, known, now: month === null ? (+now - mid) / 3e5 : null };
+  return { clear, real, spot, open, known, now: month === null ? (+now - mid) / 3e5 : null };
 }
 const spansOver = (a, min) => { const out = []; let s = -1; for (let k = 0; k <= 288; k++) { const on = k < 288 && a[k] > min; if (on && s < 0) s = k; if (!on && s >= 0) { if (k - s > 1) out.push([s, k]); s = -1; } } return out; };
+/* Peak hours: while strength stays within a fifth of its best. */
+const peakSpan = a => { const b = peakOf(a), min = a[b] * .8; let s = b, e = b; while (s > 0 && a[s - 1] >= min) s--; while (e < 288 && a[e] >= min) e++; return [s, e]; }, W10 = v => `${Math.round(v / 10) * 10} W/m²`;
 const peakOf = a => a.reduce((b, v, i) => (v > a[b] ? i : b), 0), span = ([a, b]) => `${clockAt(a)} to ${clockAt(b)}`;
 const svgEl = (t, a, x) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in a) e.setAttribute(k, a[k]); if (x) e.textContent = x; return e; };
 function drawDay() {
@@ -460,32 +463,37 @@ function drawDay() {
   $("months").replaceChildren(...["Today", ...MONTHS].map((m, i) => el("button", { type: "button", textContent: m, ariaPressed: String(picked === (i ? i - 1 : null)), onclick: () => { picked = i ? i - 1 : null; drawDay(); setArcs(); } })));
   const cloudy = c.known && Math.max(...c.real) < MIN_W, best = peakOf(cloudy || !c.known ? c.clear : c.real), top = c.real[best];
   if (!on.length) {
-    $("dWhen").textContent = `No direct sun ${name}`; $("dPeak").textContent = "";
+    $("dWhen").textContent = `No direct sun ${name}`; const b = peakOf(c.open); $("dPeak").replaceChildren("Outside, strongest at ", el("b", { textContent: clockAt(b) }), ` (${W10(c.open[b])})`);
     const months = MONTHS.filter((_, m) => m !== picked && spansOver(dayCurve(m).clear, MIN_W).length); notes.push(months.length ? `This window does get sun in ${months.length > 6 ? `${months.length} other months` : months.join(", ")}.` : "The sun never lines up with this window, so it only gets soft daylight.");
   } else {
     $("dWhen").textContent = `Sun comes in ${on.map(span).join(", and ")}`;
     $("dPeak").replaceChildren("Strongest at ", el("b", { textContent: clockAt(best) }), cloudy ? ", but cloud should hide it" : `, ${word(top)} (${Math.round(top / 10) * 10} W/m²)`);
+    if (!cloudy) notes.push(`Peak hours at this window: ${span(peakSpan(c.known ? c.real : c.clear))}.`);
     if (c.now !== null) {
       const cur = on.find(s => c.now >= s[0] && c.now < s[1]), nxt = on.find(s => s[0] > c.now);
-      notes.push(cur ? `The sun is on this window now, for another ${dur((cur[1] - c.now) * 5)}.` : nxt ? `The next sun is in ${dur((nxt[0] - c.now) * 5)}.` : "The sun has finished with this window for today.");
+      notes.push(cur ? `The sun is on this window now${c.real[Math.floor(c.now)] >= MIN_W ? ` (about ${W10(c.real[Math.floor(c.now)])})` : ", behind cloud"}, for another ${dur((cur[1] - c.now) * 5)}.` : nxt ? `The next sun is in ${dur((nxt[0] - c.now) * 5)}.` : "The sun has finished with this window for today.");
     }
     const ideal = c.clear.reduce((a, b) => a + b), got = c.real.reduce((a, b) => a + b); if (c.known) { const p = Math.round(got / ideal * 100); if (p < 85) notes.push(today ? `Cloud is forecast to take about ${100 - p}% of it.` : `Cloud usually takes about ${100 - p}% of it, going by last year.`); }
     const s = spansOver(c.spot, .5); if (R.open.some(o => o.k === "w") && s.length) notes.push(`It reaches where you were standing ${s.map(span).join(", and ")}.`);
   }
+  const oPeak = Math.max(...c.open), oNow = c.now !== null ? c.open[Math.min(287, Math.floor(c.now))] : 0;
+  notes.push(`Outdoors, peak hours are ${span(peakSpan(c.open))}, up to ${W10(oPeak)}${oNow >= 10 ? `. Right now it's ${W10(oNow)}` : ""}.`);
+  if (R.open.some(o => o.soft)) notes.push("The direction is where you pointed, and this is with curtains open. You can fine-tune the direction in the full report.");
   const eye = site.f * FLOOR_M + 1.5, rise = site.nb * FLOOR_M + 1 - eye; if (R.open.some(o => o.k === "w") && site.nb) notes.push(rise > 0 ? `From this floor, the building opposite hides the sun below ${Math.round(Math.atan(rise / site.gap) / RAD)}°.` : "You're above the building opposite, so it doesn't block the sun.");
   $("dNotes").replaceChildren(...notes.map(t => el("li", { textContent: t.replace(/(\d) (h|min)\b/g, "$1\u00a0$2").replace(/h (?=\d)/g, "h\u00a0") })));
 
   // Curve: strength through the day. Fixed scale, so months can be compared by eye.
-  const X = k => (k / 12 - LO) / (HI - LO) * 340, Y = v => 104 - Math.min(1, v / 800) * 92, area = a => { let d = `M0 104`; for (let k = LO * 12; k <= HI * 12; k += 2) d += `L${X(k).toFixed(1)} ${Y(a[k]).toFixed(1)}`; return d + "L340 104Z"; }, g = [];
+  const X = k => (k / 12 - LO) / (HI - LO) * 340, plot = on.length ? c.real : c.open, full = on.length ? 800 : 1100, Y = v => 104 - Math.min(1, v / full) * 92, area = a => { let d = `M0 104`; for (let k = LO * 12; k <= HI * 12; k += 2) d += `L${X(k).toFixed(1)} ${Y(a[k]).toFixed(1)}`; return d + "L340 104Z"; }, g = [];
   g.push(svgEl("title", {}, `Sunlight strength through the day ${name}`));
   for (const v of [250, 500, 750]) g.push(svgEl("line", { x1: 0, x2: 340, y1: Y(v), y2: Y(v), stroke: "#d3dce1" }));
-  if (c.known) g.push(svgEl("path", { d: area(c.clear), fill: "none", stroke: "#8a6a1f", "stroke-width": 1.4, "stroke-dasharray": "3 4" }));
-  g.push(svgEl("path", { d: area(c.real), fill: "#f0a202" }), svgEl("line", { x1: 0, x2: 340, y1: 104, y2: 104, stroke: "#8fa1ab" }));
+  if (c.known && on.length) g.push(svgEl("path", { d: area(c.clear), fill: "none", stroke: "#8a6a1f", "stroke-width": 1.4, "stroke-dasharray": "3 4" }));
+  g.push(svgEl("path", { d: area(plot), fill: on.length ? "#f0a202" : "#9db7c4" }), svgEl("line", { x1: 0, x2: 340, y1: 104, y2: 104, stroke: "#8fa1ab" }));
   for (const h of [6, 9, 12, 15, 18]) g.push(svgEl("text", { x: X(h * 12), y: 121, "font-size": 11.5, "text-anchor": "middle", fill: "#51646f" }, h === 12 ? "Noon" : `${h % 12} ${h < 12 ? "AM" : "PM"}`));
   if (on.length && !cloudy) g.push(svgEl("circle", { cx: X(best), cy: Y(top), r: 5, fill: "#17262f", stroke: "#fff", "stroke-width": 2 }));
   if (c.now !== null && c.now > LO * 12 && c.now < HI * 12) g.push(svgEl("line", { x1: X(c.now), x2: X(c.now), y1: 6, y2: 104, stroke: "#17262f", "stroke-width": 1.5 }), svgEl("text", { x: clamp(X(c.now), 14, 326), y: 4, "font-size": 11, "text-anchor": "middle", fill: "#17262f", "font-weight": 600 }, "Now"));
   $("curve").replaceChildren(...g); const say = c.known ? "Solid is with usual cloud, dashed is a clear sky." : "Shown for a clear sky."; $("read").textContent = today && c.known ? "Solid is today's forecast, dashed is a clear sky." : say;
-  $("curve").onpointermove = $("curve").onpointerdown = e => { const b = $("curve").getBoundingClientRect(), k = clamp(Math.round((LO + (e.clientX - b.x) / b.width * (HI - LO)) * 12), 0, 287); $("read").textContent = `${clockAt(k)}: ${Math.round(c.real[k] / 10) * 10} W/m²${c.real[k] > MIN_W ? `, ${word(c.real[k])}` : ""}`; };
+  if (!on.length) $("read").textContent = `Sunlight outdoors ${name}. None of it lands directly on this window.`;
+  $("curve").onpointermove = $("curve").onpointerdown = e => { const b = $("curve").getBoundingClientRect(), k = clamp(Math.round((LO + (e.clientX - b.x) / b.width * (HI - LO)) * 12), 0, 287); $("read").textContent = `${clockAt(k)}: ${W10(plot[k])}${on.length ? (plot[k] > MIN_W ? `, ${word(plot[k])}` : "") : " outdoors"}`; };
 
   $("fOut").textContent = site.f ? `Floor ${site.f}` : "Ground"; $("fDn").disabled = site.f <= 0; $("nb").value = String(site.nb); $("gap").value = String(site.gap); $("top").value = String(site.top); $("gapRow").hidden = !site.nb;
   document.querySelectorAll("#day .set").forEach(e => { if (!R.open.some(o => o.k === "w")) e.hidden = true; else if (e.id !== "gapRow") e.hidden = false; });
@@ -662,6 +670,28 @@ function four(p) {
   }
   return p;
 }
+/* Fallback for windows that aren't one clean shape (curtains, plants, blinds, half in view): take the
+   brightest patches, group the ones close together, and call the group one opening. */
+function detectOpening(g, w, h) {
+  const n = w * h, hist = new Uint32Array(256); let total = 0; for (let i = 0; i < n; i++) { hist[g[i]]++; total += g[i]; }
+  let wb = 0, sb = 0, best = -1, level = 128; for (let t = 0; t < 256; t++) { wb += hist[t]; if (!wb || wb === n) continue; sb += t * hist[t]; const d = sb / wb - (total - sb) / (n - wb), v = wb * (n - wb) * d * d; if (v > best) { best = v; level = t; } }
+  let m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = g[i] > level ? 1 : 0; m = erode(dilate(m, w, h, 1), w, h, 1);
+  const seen = new Uint8Array(n), stack = new Int32Array(n), parts = [];
+  for (let s = 0; s < n; s++) {
+    if (!m[s] || seen[s]) continue; let sp = 0, area = 0, light = 0, l = w, r = 0, t = h, b = 0; stack[sp++] = s; seen[s] = 1;
+    while (sp) { const p = stack[--sp], x = p % w, y = (p - x) / w; area++; light += g[p]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+      for (const [q, ok] of [[p - 1, x > 0], [p + 1, x < w - 1], [p - w, y > 0], [p + w, y < h - 1]]) if (ok && m[q] && !seen[q]) { seen[q] = 1; stack[sp++] = q; } }
+    if (area > n * .004) parts.push({ area, light: light / area, l, r: r + 1, t, b: b + 1, near: 1 - .6 * Math.min(1, Math.hypot((l + r - w) / w, (t + b - h) / h)) });
+  }
+  if (!parts.length) return null;
+  const rank = p => p.area * p.near * p.light; parts.sort((a, b) => rank(b) - rank(a)); const o = { ...parts[0] }, rest = parts.slice(1), reach = Math.max(w, h) * .12;
+  for (let again = true; again;) { again = false; for (let i = rest.length; i--;) { const p = rest[i], gx = Math.max(0, p.l - o.r, o.l - p.r), gy = Math.max(0, p.t - o.b, o.t - p.b); if (gx > reach || gy > reach || p.light < parts[0].light * .7) continue; Object.assign(o, { area: o.area + p.area, l: Math.min(o.l, p.l), r: Math.max(o.r, p.r), t: Math.min(o.t, p.t), b: Math.max(o.b, p.b) }); rest.splice(i, 1); again = true; } }
+  const bw = o.r - o.l, bh = o.b - o.t; if (o.area < n * .02 || bw < w * .08 || bh < h * .08 || o.area / (bw * bh) < .16) return null;
+  let inn = 0, a = 0, out = 0, c = 0; for (let i = 0; i < n; i++) { const x = i % w, y = (i - x) / w, inside = x >= o.l && x < o.r && y >= o.t && y < o.b; if (inside) { if (m[i]) { inn += g[i]; a++; } } else { out += g[i]; c++; } }
+  let dim = 0, k = 0; for (let i = 0; i < n; i++) if (!m[i]) { dim += g[i]; k++; }
+  const gap = inn / a - (bw * bh > n * .6 ? (k > n * .1 ? dim / k + 15 : 255) : out / Math.max(1, c)); if (gap < 45) return null;   // must stand out from the room, or from curtains when it fills the view
+  return { quad: [[o.l, o.t], [o.r, o.t], [o.r, o.b], [o.l, o.b]], area: o.area / n, contrast: Math.round(gap) };
+}
 /* ======================================================================
    TRACE: camera + phone attitude
    The cross marks where the BACK of the phone points, so this needs the full
@@ -697,7 +727,7 @@ function facesFrom(c) {                                              // c: corne
   return mod360(mid + clamp(off, -40, 40));
 }
 const LONG_FOV = 66;                                                 // main phone cameras see about 66 degrees along the long side of video
-const scan = { on: false, win: null, good: 0, faces: null, at: 0, locked: false, since: 0 };
+const scan = { on: false, win: null, good: 0, clean: 0, soft: false, faces: null, at: 0, locked: false, since: 0 };
 const small = document.createElement("canvas"), sctx = small.getContext("2d", { willReadFrequently: true });
 /* The whole camera picture is shown, uncropped, under the top bar: a wider view means less stepping back.
    place() lays it out; focal() is how many screen pixels one unit of tangent covers; cy is the screen row it looks along. */
@@ -712,24 +742,34 @@ function lookForWindow(t, f, r, u) {
   const vw = v.videoWidth, vh = v.videoHeight, k = 168 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k);
   small.width = w; small.height = h; sctx.drawImage(v, 0, 0, w, h);
   const d = sctx.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h); for (let i = 0; i < g.length; i++) g[i] = (d[i*4] * 77 + d[i*4+1] * 151 + d[i*4+2] * 28) >> 8;
-  const hit = detectWindow(g, w, h), F = Math.max(w, h) / 2 / Math.tan(LONG_FOV / 2 * RAD);
-  if (!hit || hit.touches) { scan.good = Math.max(0, scan.good - 2); if (!scan.good) scan.win = null; scan.hint = hit ? "far" : ""; return; }
+  const F = Math.max(w, h) / 2 / Math.tan(LONG_FOV / 2 * RAD), exact = detectWindow(g, w, h), clean = exact && !exact.touches;
+  // A clean window shape is best. Failing that, any bright opening will do, taken to face the way the phone points.
+  scan.clean = clamp(scan.clean + (clean ? 1 : -1), 0, 8); let soft = !clean || (scan.soft && scan.clean < 4), hit = clean && !soft ? exact : null;
+  if (!hit && Math.abs(f[2]) < .8 && (!scan.win || scan.soft || !scan.good)) hit = detectOpening(g, w, h);
+  if (!hit) { scan.good = Math.max(0, scan.good - 2); if (!scan.good) scan.win = null; return; }
+  soft = hit !== exact;
   const dirs = hit.quad.map(([x, y]) => { const a = (x - w / 2) / F, b = (h / 2 - y) / F; return unit(f.map((q, i) => q + r[i] * a + u[i] * b)); });
   const hi = dirs.map(azAlt).map((a, i) => ({ v: dirs[i], az: a[0], alt: a[1] })).sort((a, b) => b.alt - a.alt), base = hi[0].az, by = (a, b) => signed(a.az - base) - signed(b.az - base), T = hi.slice(0, 2).sort(by), B = hi.slice(2).sort(by), c = [T[0].v, T[1].v, B[1].v, B[0].v];
-  const face = facesFrom(c), jump = scan.win ? Math.max(...c.map((q, i) => Math.acos(clamp(dot(q, scan.win[i]), -1, 1)) / RAD)) : 99;
-  if (jump > 7) { scan.win = c; scan.faces = aim(face, 0); scan.good = 1; return; }
+  const face = soft ? azAlt(f)[0] : facesFrom(c), jump = scan.win ? Math.max(...c.map((q, i) => Math.acos(clamp(dot(q, scan.win[i]), -1, 1)) / RAD)) : 99;
+  if (jump > (soft ? 14 : 7) || soft !== scan.soft) { scan.soft = soft; scan.win = c; scan.faces = aim(face, 0); scan.good = 1; return; }
   scan.win = c.map((q, i) => unit(q.map((x, j) => mix(scan.win[i][j], x, .3)))); scan.faces = unit(aim(face, 0).map((x, j) => mix(scan.faces[j], x, .25))); scan.good++;
-  if (scan.good >= 12 && R.loc) lockWindow();                          // about a second and a half of agreement
+  if (scan.good >= (soft ? 16 : 12) && R.loc && (!soft || sunUp())) lockWindow();                          // about a second and a half of agreement
+}
+const sunUp = () => SunCalc.getPosition(new Date(), R.loc.lat, R.loc.lng).altitude > 0;   // after dark, bright patches are lamps
+/* Nothing found, or too dark: take a typical window straight ahead of the phone. */
+function pointedWindow() {
+  const [h, p] = azAlt(view.f), a = clamp(p, -10, 30); scan.soft = scan.guess = true; scan.faces = aim(h, 0);
+  scan.win = [[-15, 17], [15, 17], [15, -17], [-15, -17]].map(([x, y]) => aim(h + x, a + y));
 }
 function lockWindow() {
   scan.locked = true; if (navigator.vibrate) navigator.vibrate(40);
-  R.open = [...R.open.filter(o => o !== scan.made), scan.made = { k: "w", p: scan.win.map(azAlt), n: azAlt(scan.faces)[0] }]; picked = null;
+  R.open = [...R.open.filter(o => o !== scan.made), scan.made = { k: "w", p: scan.guess ? [[-.2, .2], [.2, .2], [.2, -.2], [-.2, -.2]].map(([x, y]) => [azAlt(scan.faces)[0] + x, y]) : scan.win.map(azAlt), n: azAlt(scan.faces)[0], soft: scan.soft }]; picked = null;
   $("scanBar").hidden = true; $("sheetDay").append($("day")); $("sheet").hidden = false; $("sheet").scrollTop = 0; drawDay(); setArcs(); say();
 }
-function startScan() { Object.assign(scan, { on: true, win: null, good: 0, faces: null, locked: false, since: performance.now(), hint: "" }); $("sheet").hidden = true; $("scanBar").hidden = false; $("handBar").hidden = true; setArcs(); say(); }
+function startScan() { Object.assign(scan, { on: true, win: null, good: 0, clean: 0, soft: false, guess: false, faces: null, locked: false, since: performance.now() }); $("sheet").hidden = true; $("scanBar").hidden = false; $("handBar").hidden = true; setArcs(); say(); }
 $("rescan").onclick = () => { R.open = R.open.filter(o => o !== scan.made); scan.made = null; startScan(); };
 $("toReport").onclick = () => openReport();
-$("useIt").onclick = () => { if (scan.win) lockWindow(); };
+$("useIt").onclick = () => { if (!R.loc || !view) return; if (!scan.win) pointedWindow(); lockWindow(); };
 $("byHand").onclick = () => { scan.on = false; $("scanBar").hidden = true; $("handBar").hidden = false; say(); };
 let fix = 0, pts = [], raf = 0, view = null, arcs = [], stream = null, last = 0, session = 0;
 function attitude() {
@@ -765,8 +805,9 @@ function stopTrace() { session++; cancelAnimationFrame(raf); raf = 0; if (stream
 function say() {
   const ready = !!(R.loc && Pose.p);
   if (scan.on) {
-    const wait = performance.now() - scan.since, dark = new Date().getHours() < 6 || new Date().getHours() >= 19;
-    $("useIt").disabled = !(ready && scan.win); $("say").textContent = scan.locked ? `Window found, facing ${dirName(azAlt(scan.faces)[0])}` : !R.loc ? "Finding your location…" : !Pose.p ? "Starting the compass…" : scan.win ? "Hold steady…" : scan.hint === "far" ? "Step back until the whole window is in view" : wait > 9000 ? (dark ? "Scanning needs daylight outside. Mark the corners by hand instead" : "Can't find it yet. Face the window squarely, or mark it by hand") : "Point at the whole window";
+    const wait = performance.now() - scan.since, night = R.loc && !sunUp();
+    $("useIt").disabled = !(ready && view); $("useIt").textContent = scan.win ? "Use this window" : "Use this direction";
+    $("say").textContent = scan.locked ? `${scan.guess ? "Using where you pointed," : `${scan.soft ? "Opening" : "Window"} found, facing`} ${dirName(azAlt(scan.faces)[0])}` : !R.loc ? "Finding your location…" : !Pose.p ? "Starting the compass…" : night ? "Point straight out of the window, then tap Use this direction" : scan.win ? (scan.soft ? "Opening found. Point straight out of it…" : "Hold steady…") : wait > 5000 ? "Point straight out of the window, then tap Use this direction" : "Point at the window or any opening";
     return;
   }
   $("mark").disabled = !ready; $("undo").disabled = !pts.length; $("finish").disabled = pts.length < 3;
