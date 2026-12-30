@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SunPointer: which way is the sun right now?</title>
-<meta name="description" content="Stand in any room, turn until the arrow points up, and the top of your phone faces the sun. Runs entirely on your device.">
+<meta name="description" content="Stand in any room, turn until the arrow points up, and the top of your phone faces the sun. Or open Live Sky to see it through live clouds.">
 <meta name="theme-color" content="#0b1030">
 <link rel="canonical" href="https://thelatentspace.dev/products/sunpointer">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -16,8 +16,9 @@
 <meta property="og:description" content="Turn until the arrow points up. The top of your phone now faces the sun, even through walls and clouds.">
 <meta property="og:url" content="https://thelatentspace.dev/products/sunpointer">
 <!--
-  SunPointer by The Latent Space. One file, no backend, no web fonts and no third-party requests:
-  everything the page needs arrives in a single response, and your location never leaves the device.
+  SunPointer by The Latent Space. One file, no backend, no web fonts, no tracking:
+  the whole app arrives in a single response. Your location stays on the device, with one exception:
+  opening Live Sky sends coordinates rounded to about 1 km to Open-Meteo for weather and terrain.
 -->
 <style>
 /* ---------- Sky themes. JS only changes html[data-sky]; CSS does the rest. ---------- */
@@ -104,9 +105,35 @@ input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:9px;ba
 input[type=range]::-moz-range-track{height:6px;border-radius:9px;background:var(--line)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0}
 input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
-.modes{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
-.modes button{min-height:44px;border-radius:14px;font-size:14.5px;font-weight:600;color:var(--soft)}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
+.modes button{min-height:44px;border-radius:14px;font-size:14px;white-space:nowrap;font-weight:600;color:var(--soft)}
 .modes button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink)}
+
+/* ---------- Live Sky: the panel and header float over a full-screen canvas ---------- */
+#skyView{position:fixed;inset:0;z-index:0;background:linear-gradient(#2b6fd0,#bfe0f7 60%,#2f4a3b 61%)}
+#skyView canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#skyView::before{content:"";position:absolute;inset:0 0 auto;height:130px;z-index:1;background:linear-gradient(rgba(6,16,40,.5),transparent)}
+#skyPad{position:absolute;inset:0;z-index:2;touch-action:none;cursor:grab}
+#skyTop{color:#fff;text-align:center;min-height:30px}
+#skyTip{display:inline-block;background:rgba(9,20,46,.72);border-radius:99px;padding:6px 15px;font-size:15px;font-weight:600;margin-top:4px}
+[data-view=sky]{--ink:#fff;--soft:#cfdaee;--line:rgba(255,255,255,.26);--panel:rgba(9,20,46,.74);--btn:#fff;--btn-ink:#0b1c3c;--sun:#ffc93c}
+[data-view=sky] .app{justify-content:space-between;pointer-events:none}
+[data-view=sky] .app>*{pointer-events:auto}
+[data-view=sky] #skyTop{pointer-events:none;flex:1}
+[data-view=sky] .say,[data-view=sky] .stage,[data-view=sky] .facts,[data-view=sky] .rise,[data-view=sky] #faceRow{display:none}
+.meter{display:grid;grid-template-columns:112px 1fr;gap:4px 14px;align-items:center}
+.gauge{position:relative;text-align:center}
+.gauge svg{display:block;width:100%}
+.gauge path{fill:none;stroke-width:9;stroke-linecap:round}
+#mArc{stroke-dasharray:100 200;stroke-dashoffset:100;transition:stroke-dashoffset .5s}
+.gauge b{display:block;font-size:14px;margin-top:-19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.now strong{display:block;font-size:20px;line-height:1.2}
+.now dl{display:flex;gap:14px;margin-top:4px}
+.now dt{font-size:12px;color:var(--soft)}
+.now dd{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#mRetry{font-size:13px;font-weight:700;padding:5px 12px;border-radius:99px;background:var(--btn);color:var(--btn-ink)}
+.credit{font-size:11.5px;color:var(--soft);text-align:center;margin-top:7px}
+.credit a{color:inherit}
 
 /* ---------- Splash and location sheet ---------- */
 .splash{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;overflow:auto}
@@ -148,10 +175,15 @@ dialog :focus-visible{outline-color:#15304a}
     <h1>Find the sun from any room</h1>
     <p>Hold your phone flat and turn until the arrow points up. The top of your phone now faces the sun, even through walls and clouds.</p>
     <button class="go" id="startBtn">Start SunPointer</button>
-    <small>Uses your location and compass. Both stay on this device. Never look straight at the sun.</small>
+    <small>No account, no tracking. Only Live Sky sends an approximate location, to fetch your weather. Never look straight at the sun.</small>
     <a href="/products">Back to The Latent Space</a>
   </div>
 </section>
+
+<div id="skyView" hidden>
+  <canvas id="sky3d" aria-hidden="true"></canvas><canvas id="skyInk" aria-hidden="true"></canvas>
+  <div id="skyPad" tabindex="0" role="application" aria-label="Live sky. Without a compass, drag or use the arrow keys to look around."></div>
+</div>
 
 <main class="app" id="app" hidden>
   <header>
@@ -183,7 +215,19 @@ dialog :focus-visible{outline-color:#15304a}
     </div>
   </div>
 
-  <section class="hud">
+  <div id="skyTop" hidden><span id="skyTip" hidden></span></div>
+
+  <section class="hud" id="hud">
+    <div class="meter" id="meter" hidden>
+      <div class="gauge">
+        <svg viewBox="0 0 120 66" aria-hidden="true"><path d="M10 60A50 50 0 0 1 110 60" stroke="var(--line)"/><path id="mArc" pathLength="100" d="M10 60A50 50 0 0 1 110 60" stroke="var(--sun)"/></svg>
+        <b id="mWatts">– W/m²</b>
+      </div>
+      <div class="now">
+        <strong id="mWord">Loading…</strong><button id="mRetry" hidden>Try again</button>
+        <dl><div><dt>Sky</dt><dd id="mSky">–</dd></div><div><dt>Cloud</dt><dd id="mCloud">–</dd></div><div><dt>UV</dt><dd id="mUV">–</dd></div></dl>
+      </div>
+    </div>
     <div class="facts">
       <div><span>Sun bearing</span><strong id="fBear"></strong></div>
       <div><span>Altitude</span><strong id="fAlt"></strong></div>
@@ -199,8 +243,9 @@ dialog :focus-visible{outline-color:#15304a}
       <input type="range" id="time" min="0" max="1440" step="10" value="0">
     </div>
     <div class="modes" role="group" aria-label="Compass mode">
-      <button id="liveBtn" aria-pressed="false">Live Compass</button><button id="manBtn" aria-pressed="true">Manual Mode</button>
+      <button id="liveBtn" aria-pressed="false">Live Compass</button><button id="manBtn" aria-pressed="true">Manual</button><button id="skyBtn" aria-pressed="false">Live Sky</button>
     </div>
+    <p class="credit" id="credit" hidden>Data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Cloud shapes are illustrated.</p>
   </section>
   <div class="sr" aria-live="polite" id="live"></div>
 </main>
@@ -222,6 +267,361 @@ Redistribution and use in source and binary forms, with or without modification,
 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 var SunCalc=(()=>{var S=Object.defineProperty;var _=Object.getOwnPropertyDescriptor;var $=Object.getOwnPropertyNames;var n0=Object.prototype.hasOwnProperty;var t0=(o,n)=>{for(var t in n)S(o,t,{get:n[t],enumerable:!0})},o0=(o,n,t,i)=>{if(n&&typeof n=="object"||typeof n=="function")for(let s of $(n))!n0.call(o,s)&&s!==t&&S(o,s,{get:()=>n[s],enumerable:!(i=_(n,s))||i.enumerable});return o};var e0=o=>o0(S({},"__esModule",{value:!0}),o);var p0={};t0(p0,{getPosition:()=>W,getTimes:()=>Y});var{PI:D,sin:d,cos:c,tan:U,asin:G,atan2:B,acos:s0,sqrt:c0,abs:b,round:K,floor:r0}=Math,a=D/180,P=1e3*60*60*24,Q=2440588,J=2451545;function I(o){return new Date((o+.5-Q)*P)}function q(o){return o.valueOf()/P-.5+Q-J}function i0(o){let n=2e3+o/365.2425,t;return n<1920?(t=n-1900,-2.79+t*(1.494119+t*(-.0598939+t*(.0061966-t*197e-6)))):n<1941?(t=n-1920,21.2+t*(.84493+t*(-.0761+t*.0020936))):n<1961?(t=n-1950,29.07+t*(.407+t*(-1/233+t/2547))):n<1986?(t=n-1975,45.45+t*(1.067+t*(-1/260-t/718))):n<2005?(t=n-2e3,63.86+t*(.3345+t*(-.060374+t*(.0017275+t*(651814e-9+t*2373599e-11))))):n<2050?(t=n-2e3,62.92+t*(.32217+t*.005589)):(t=(n-1820)/100,-20+32*t*t-.5628*(2150-n))}function x(o){return o+i0(o)/86400}function u0(o,n,t){return(B(d(o),c(o)*d(n)-U(t)*c(n))/a+540)%360}function V(o,n,t){return G(d(n)*d(t)+c(n)*c(t)*c(o))}function F(o,n){return a*(280.46061837+360.98564736629*o)-n}function a0(o){return o<0&&(o=0),2967e-7/U(o+.00312536/(o+.08901179))}function y(o){let n=o/36525,t=a*(280.46646+n*(36000.76983+n*3032e-7)),i=a*(357.52911+n*(35999.05029-n*1537e-7)),s=d(i),f=c(i),r=a*((1.914602-n*(.004817+n*14e-6))*s+(.019993-101e-6*n)*2*s*f+289e-6*s*(3-4*s*s)),l=a*(125.04-1934.136*n),e=t+r-a*(.00569+.00478*d(l)),m=a*(23.439291-n*(.0130042+n*(16e-8-n*504e-9)))+a*.00256*c(l);return{ra:B(c(m)*d(e),c(e)),dec:G(d(m)*d(e)),lon:e}}function W(o,n,t){let i=a*-t,s=a*n,f=q(o),r=y(x(f)),l=F(f,i)-r.ra,e=V(l,s,r.dec);return{azimuth:u0(l,s,r.dec),altitude:(e+a0(e))/a}}var R=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];var d0=9e-4;function f0(o){return-2.076*c0(o)/60}function l0(o){return o-2*D*K(o/(2*D))}function j(o,n){for(let t=0;t<3;t++){let i=l0(F(o,n)-y(x(o)).ra);o-=i/(2*D)}return o}function z(o,n,t,i,s,f,r,l,e){let m=d(o),N=i<s;if(!((i-m)*(s-m)<=0))return NaN;let M=(m-d(l)*d(e))/(c(l)*c(e)),H=M<=-1?D:M>=1?0:s0(M),u=f+(N?-H:H)/(2*D),w=t-n;for(;;){let T=y(x(u)),v=F(u,r)-T.ra,p=c(l)*c(T.dec),A=d(l)*d(T.dec)+p*c(v)-m;A<0===N?n=u:t=u;let h=A/(2*D*p*d(v));if(u+h>n&&u+h<t&&b(h)<=b(w)/2){if(w=h,u+=h,b(h)<1e-5)return u}else if(w=(t-n)/2,u=n+w,t-n<1e-8)return u}}function X(o,n){let t=n*6e4;return r0((o.valueOf()+t)/P)*P-t}function m0(o,n,t){let i=t===void 0?o.valueOf():X(o,t)+P/2,s=d0+n/(2*D);return j(K(q(i)-s)+s,n)}function Y(o,n,t,i=0,s){let f=a*-t,r=a*n,l=f0(i),e=m0(o,f,s),m=y(x(e)).dec,N=c(r-m),M=-c(r+y(x(e-.5)).dec),H=-c(r+y(x(e+.5)).dec),u=s===void 0?e-.5:q(X(o,s)),w=u+1,T=u<e-.5,v=w>e+.5,p=T?j(e-1,f):v?j(e+1,f):e,A=p===e?m:y(x(p)).dec,h=c(r-A),g={solarNoon:I(e+J),nadir:I((v&&p-.5<w?p:e)-.5+J)};for(let[k,C,Z]of R){let E=(k+l)*a,L=z(E,e-.5,e,M,N,e,f,r,m),O=z(E,e,e+.5,N,H,e,f,r,m);v&&!(L>=u)&&(L=z(E,e+.5,p,H,h,p,f,r,A)),T&&!(O<w)&&(O=z(E,p,e-.5,h,M,p,f,r,A)),g[C]=L>=u&&L<w?I(L+J):null,g[Z]=O>=u&&O<w?I(O+J):null}if(g.sunrise===null&&g.sunset===null){let k=V(0,r,m),C=(R[0][0]+l)*a;g.alwaysUp=k>C,g.alwaysDown=k<=C}return g}var h0=new Int32Array([0,0,1,0,6288774,-20905355,2,0,-1,0,1274027,-3699111,2,0,0,0,658314,-2955968,0,0,2,0,213618,-569925,0,1,0,0,-185116,48888,0,0,0,2,-114332,-3149,2,0,-2,0,58793,246158,2,-1,-1,0,57066,-152138,2,0,1,0,53322,-170733,2,-1,0,0,45758,-204586,0,1,-1,0,-40923,-129620,1,0,0,0,-34720,108743,0,1,1,0,-30383,104755,2,0,0,-2,15327,10321,0,0,1,2,-12528,0,0,0,1,-2,10980,79661,4,0,-1,0,10675,-34782,0,0,3,0,10034,-23210,4,0,-2,0,8548,-21636,2,1,-1,0,-7888,24208,2,1,0,0,-6766,30824,1,0,-1,0,-5163,-8379,1,1,0,0,4987,-16675,2,-1,1,0,4036,-12831,2,0,2,0,3994,-10445,4,0,0,0,3861,-11650,2,0,-3,0,3665,14403,0,1,-2,0,-2689,-7003,2,0,-1,2,-2602,0,2,-1,-2,0,2390,10056,1,0,1,0,-2348,6322,2,-2,0,0,2236,-9884,0,1,2,0,-2120,5751,0,2,0,0,-2069,0,2,-2,-1,0,2048,-4950,2,0,1,-2,-1773,4130,2,0,0,2,-1595,0,4,-1,-1,0,1215,-3958,0,0,2,2,-1110,0,3,0,-1,0,-892,3258,2,1,1,0,-810,2616,4,-1,-2,0,759,-1897,0,2,-1,0,-713,-2117,2,2,-1,0,-700,2354,2,1,-2,0,691,0,2,-1,0,-2,596,0,4,0,1,0,549,-1423,0,0,4,0,537,-1117,4,-1,0,0,520,-1571,1,0,-2,0,-487,-1739,2,1,0,-2,-399,0,0,0,2,-2,-381,-4421,1,1,1,0,351,0,3,0,-2,0,-340,0,4,0,-3,0,330,0,2,-1,2,0,327,0,0,2,1,0,-323,1165,1,1,-1,0,299,0,2,0,3,0,294,0,2,0,-1,-2,0,8752]),D0=new Int32Array([0,0,0,1,5128122,0,0,1,1,280602,0,0,1,-1,277693,2,0,0,-1,173237,2,0,-1,1,55413,2,0,-1,-1,46271,2,0,0,1,32573,0,0,2,1,17198,2,0,1,-1,9266,0,0,2,-1,8822,2,-1,0,-1,8216,2,0,-2,-1,4324,2,0,1,1,4200,2,1,0,-1,-3359,2,-1,-1,1,2463,2,-1,0,1,2211,2,-1,-1,-1,2065,0,1,-1,-1,-1870,4,0,-1,-1,1828,0,1,0,1,-1794,0,0,0,3,-1749,0,1,-1,1,-1565,1,0,0,1,-1491,0,1,1,1,-1475,0,1,1,-1,-1410,0,1,0,-1,-1344,1,0,0,-1,-1335,0,0,3,1,1107,4,0,0,-1,1021,4,0,-1,1,833,0,0,1,-3,777,4,0,-2,1,671,2,0,0,-3,607,2,0,2,-1,596,2,-1,1,-1,491,2,0,-2,1,-451,0,0,3,-1,439,2,0,2,1,422,2,0,-3,-1,421,2,1,-1,1,-366,2,1,0,1,-351,4,0,0,1,331,2,-1,1,1,315,2,-2,0,-1,302,0,0,1,3,-283,2,1,1,-1,-229,1,1,0,-1,223,1,1,0,1,223,0,1,-2,-1,-220,2,1,-1,-1,-220,1,0,1,1,-185,2,-1,-2,-1,181,0,1,2,1,-177,4,0,-2,-1,176,4,-1,-1,-1,166,1,0,1,-1,-164,4,0,1,-1,132,1,0,-1,-1,-119,4,-1,0,-1,115,2,-2,0,1,107]);return e0(p0);})();
+</script>
+<script>
+"use strict";
+/* ======================================================================
+   LIVE SKY: a window onto the real sky, drawn from live data.
+   Real:         sun position and path, cloud amount at three heights, wind, rain,
+                 sunlight strength, UV, and the shape of the hills on your horizon.
+   Illustrated:  the shape of each cloud, the stars, and the trees and rooftops nearby.
+   Nothing here runs, and nothing is fetched, until the Live Sky tab is opened.
+   ====================================================================== */
+window.SunSky = ({ S, Compass, signed, mod360, clock, shownDate, HORIZON }) => {
+const $ = id => document.getElementById(id), RAD = Math.PI / 180;
+const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+// World axes: x east, y north, z up.
+const aim = (az, alt) => [Math.sin(az*RAD)*Math.cos(alt*RAD), Math.cos(az*RAD)*Math.cos(alt*RAD), Math.sin(alt*RAD)];
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+const FRAG = `precision highp float;
+uniform vec2 R,tanF,W; uniform vec3 X,Y,Z,S,zen,hor,glow; uniform vec4 C; uniform float T,day,rain; uniform sampler2D H;
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s;}
+float fb3(vec2 p){return .55*ns(p)+.28*ns(p*2.1+3.)+.17*ns(p*4.3+9.);}
+// Cloud cover 0..1 sets how much of the noise field rises above the cut-off.
+float cov(float f,float c){float t=mix(.76,.2,c);return smoothstep(t,t+.2,f)*smoothstep(0.,.06,c);}
+void main(){
+  vec2 u=(gl_FragCoord.xy/R*2.-1.);
+  vec3 d=normalize(Z+X*u.x*tanF.x+Y*u.y*tanF.y);
+  float e=d.z,mu=dot(d,S),el=asin(clamp(e,-1.,1.))*57.2958,over=clamp(C.w,0.,1.);
+  vec3 col=mix(hor,zen,1.-exp(-max(e,0.)*3.2));
+  float m=max(mu,0.),lit=1.-over*.8;
+  col+=glow*(pow(m,6.)*.22+pow(m,48.)*.3)*lit;
+  float lum=dot(hor,vec3(.3,.5,.2));
+  col=mix(col,vec3(lum*.8,lum*.84,lum*.9),over*over*.6);
+  if(day<.35&&e>0.){vec3 p=d*95.,c=floor(p);float s=h3(c);
+    if(s>.985){float q=length(p-c-.5);col+=vec3(.8,.86,1.)*smoothstep(.3,.02,q)*(.45+(s-.985)*90.)*(.7+.3*sin(T*1.7+s*900.))*(1.-day/.35)*smoothstep(0.,.2,e);}}
+  float a=acos(clamp(mu,-1.,1.));
+  float sv=smoothstep(-.02,.02,S.z);col=mix(col,vec3(1.,.96,.84),exp(-a*13.)*.85*sv);col+=vec3(1.,.95,.8)*smoothstep(.026,.018,a)*3.*sv;
+  if(e>.004){
+    vec2 q=d.xy/(e+.16);float far=smoothstep(.004,.13,e);
+    vec3 white=mix(hor*1.02+.04,vec3(1.),day*.72),shade=mix(zen*.7+hor*.18,vec3(.55,.60,.68),day*.75);
+    float gloom=max(rain,smoothstep(.75,1.,over)*.6);white*=1.-gloom*.36;shade*=1.-gloom*.22;
+    white+=glow*pow(m,5.)*.45*(1.-gloom*.8);
+    float hi=cov(fbm(vec2(q.x*.7+q.y*.5,q.y*1.9-q.x*.8)+W*T*.4),C.z)*.55*far;
+    col=mix(col,white,hi);
+    vec2 pm=q*2.3+W*T*.7+31.;float fm=fbm(pm),mi=cov(fm,C.y)*.8*far;
+    col=mix(col,mix(shade,white,clamp(.65+(fm-fb3(pm+S.xy*.2))*2.,0.,1.)),mi);
+    vec2 pl=q*1.25+W*T;float fl=fbm(pl+.35*fb3(pl*1.7)),lo=cov(fl,C.x)*far;
+    float li=clamp(.72+(fl-fbm(pl+.35*fb3(pl*1.7)+S.xy*.22))*3.2-(fl-.5)*C.x*1.1,0.,1.);
+    vec3 cl=mix(shade*(1.-rain*.3),white,li)+glow*pow(m,22.)*(1.-lo)*.9*(1.-gloom*.7);
+    col=mix(col,cl,lo*.96);
+  }
+  if(rain>0.){vec2 g=vec2(u.x*R.x/R.y*90.+u.y*4.,u.y*2.6+T*5.);float k=h2(vec2(floor(g.x),floor(g.y+h2(vec2(floor(g.x),3.))*9.)));
+    col+=step(.86,k)*smoothstep(.5,.1,abs(fract(g.x)-.5))*.055*rain*(.5+day);}
+  // ---- Land: measured hills far away, then drawn hills, rooftops and trees that hide the ground.
+  float az=atan(d.x,d.y)/6.28318;vec2 c=normalize(d.xy+1e-5);
+  float hz=texture2D(H,vec2(az,.5)).r*45.;
+  vec3 land=mix(vec3(.018,.028,.05),vec3(.15,.27,.20),day);
+  col=mix(col,mix(land*1.3,hor*.82,.62),smoothstep(-.07,.07,hz-el));
+  float h1=.5+2.*fb3(c*5.);col=mix(col,mix(land*1.15,hor*.7,.36),smoothstep(-.07,.07,h1-el));
+  float id=floor(az*300.),bh=h2(vec2(id,2.)),w=fract(az*300.);
+  float roof=bh>.52?.4+bh*bh*2.6*smoothstep(.35,.7,ns(c*3.+4.)):0.;
+  float bd=smoothstep(-.05,.05,roof-el)*step(.07,w);
+  vec3 bc=mix(land*1.05,hor*.5,.24);
+  vec2 wn=vec2(floor(w*5.),floor(el*5.));
+  bc+=vec3(1.,.72,.32)*step(.7,h2(wn+id*7.))*step(.25,fract(w*5.))*step(.4,fract(el*5.))*(1.-smoothstep(.1,.5,day))*.75;
+  col=mix(col,bc,bd);
+  float tr=.1+.75*fb3(c*26.)+.35*ns(c*110.);col=mix(col,land*.72,smoothstep(-.06,.06,tr-el));
+  if(el<0.){vec2 g=d.xy/max(-e,.02);float f=exp(-length(g)*.16);
+    vec3 gr=land*mix(1.,.65+.7*fbm(g*1.5),f);gr=mix(gr,hor*.5,(1.-f)*.12);
+    col=mix(col,gr,smoothstep(0.,-1.5,el));}
+  col+=(h2(gl_FragCoord.xy)-.5)*.012;
+  gl_FragColor=vec4(col,1.);
+}`;
+
+/* ---------- WebGL ---------- */
+const cv = $("sky3d"), ov = $("skyInk"), ctx = ov.getContext("2d");
+let gl, U = {}, scale = 0.75, horizonDirty = true;
+const horizon = new Float32Array(64);
+function initGL() {
+  gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
+  if (!gl) return false;
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn("Sky shader unavailable"); gl = null; return false; }
+  gl.useProgram(p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(at);
+  gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ["R","tanF","W","X","Y","Z","S","zen","hor","glow","C","T","day","rain","H"]) U[n] = gl.getUniformLocation(p, n);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  horizonDirty = true;
+  return true;
+}
+cv.addEventListener("webglcontextlost", e => { e.preventDefault(); gl = null; });
+cv.addEventListener("webglcontextrestored", initGL);
+function uploadHorizon() {                                         // 0..45 degrees in 8 bits, wraps at north
+  const px = new Uint8Array(64 * 4);
+  horizon.forEach((v, i) => { px[i*4] = clamp(v / 45, 0, 1) * 255; px[i*4+3] = 255; });
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 64, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  horizonDirty = false;
+}
+
+/* ---------- Sky colours by sun altitude ---------- */
+const KEYS = [
+  [-18, .012,.020,.060, .035,.055,.130, 0,0,0, 0],
+  [-7,  .045,.075,.210, .300,.210,.310, .30,.12,.08, .12],
+  [0,   .190,.300,.560, .960,.560,.340, .95,.42,.16, .5],
+  [8,   .230,.460,.800, .960,.820,.640, .95,.68,.36, .85],
+  [25,  .170,.430,.860, .730,.865,.965, .80,.72,.55, 1],
+  [60,  .110,.370,.830, .690,.855,.975, .75,.72,.62, 1]];
+function palette(alt) {
+  let i = 0; while (i < KEYS.length - 2 && alt > KEYS[i+1][0]) i++;
+  const a = KEYS[i], b = KEYS[i+1], t = clamp((alt - a[0]) / (b[0] - a[0]), 0, 1);
+  return a.map((v, k) => mix(v, b[k], t));
+}
+
+/* ======================================================================
+   LIVE DATA (Open-Meteo: no key, no account). Coordinates are rounded to
+   0.01 degrees, about 1 km, before they are sent.
+   ====================================================================== */
+const VARS = ["cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high","weather_code","wind_speed_10m","wind_direction_10m","shortwave_radiation_instant","uv_index","precipitation"];
+let wx = null, wxKey = "", wxAt = 0, wxState = "idle", landKey = "";
+const getJSON = async url => {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try { const r = await fetch(url, { signal: c.signal, referrerPolicy: "no-referrer", credentials: "omit" }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+};
+async function loadWeather(force) {
+  if (!S.loc) return;
+  const lat = S.loc.lat.toFixed(2), lng = S.loc.lng.toFixed(2), key = lat + "," + lng;
+  loadLand(+lat, +lng, key);
+  if (wxState === "loading" && wxKey === key) return;
+  if (!force && wxKey === key && Date.now() - wxAt < 9e5) return;   // refresh every 15 minutes
+  if (wxKey !== key) wx = null;
+  wxKey = key; wxAt = Date.now(); wxState = "loading"; meter();
+  try {
+    const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=${VARS}&forecast_days=3&timeformat=unixtime&wind_speed_unit=ms`);
+    if (wxKey !== key) return;
+    if (!j.hourly || !j.hourly.time || !j.hourly.time.length) throw new Error("empty");
+    wx = j.hourly; wxState = "ok";
+  } catch (e) { if (wxKey !== key) return; wxState = wx ? "ok" : "error"; wxAt = Date.now() - 84e4; }   // try again in a minute
+  meter();
+}
+// Values at the chosen moment, blended between the two nearest hours.
+function weatherAt(date) {
+  if (!wx) return null;
+  const t = date / 1000, i = wx.time.findIndex(v => v > t) - 1;
+  if (i < 0) return null;
+  const f = (t - wx.time[i]) / (wx.time[i+1] - wx.time[i]);
+  const g = k => { const a = wx[k]; if (!a) return null; const x = a[i], y = a[i+1]; return x == null ? null : y == null ? x : mix(x, y, f); };
+  const near = f < .5 ? i : i + 1;
+  return { all: g("cloud_cover"), low: g("cloud_cover_low"), mid: g("cloud_cover_mid"), high: g("cloud_cover_high"), sun: g("shortwave_radiation_instant"),
+           uv: g("uv_index"), rain: g("precipitation"), wind: g("wind_speed_10m"), dir: wx.wind_direction_10m ? wx.wind_direction_10m[near] : 0, code: wx.weather_code ? wx.weather_code[near] : null };
+}
+/* Real horizon: sample ground height along 40 directions at 5 distances and keep the steepest
+   angle, allowing for the curve of the Earth. Flat cities stay flat; Darjeeling gets its mountains. */
+async function loadLand(lat, lng, key) {
+  if (landKey === key) return;
+  landKey = key; horizon.fill(0); horizonDirty = true;
+  const DIST = [2.5, 7, 16, 35, 65], N = 40, pts = [];
+  for (let a = 0; a < N; a++) for (const km of DIST) {
+    const b = a * 360 / N * RAD, la = clamp(lat + km * Math.cos(b) / 111.2, -89.9, 89.9);
+    pts.push([la.toFixed(3), (signed(lng + km * Math.sin(b) / (111.2 * Math.max(.05, Math.cos(lat * RAD))))).toFixed(3)]);
+  }
+  const ask = p => getJSON(`https://api.open-meteo.com/v1/elevation?latitude=${p.map(v => v[0])}&longitude=${p.map(v => v[1])}`).then(j => j.elevation);
+  try {
+    let z; const id = "sunpointer.land." + key;
+    try { z = JSON.parse(localStorage.getItem(id)); } catch (e) { /* none */ }
+    if (!z || z.length !== 201) {
+      const [me, a, b] = await Promise.all([ask([[lat, lng]]), ask(pts.slice(0, 100)), ask(pts.slice(100))]);
+      z = [me[0], ...a, ...b];
+      try { localStorage.setItem(id, JSON.stringify(z)); } catch (e) { /* private mode */ }
+    }
+    if (landKey !== key) return;
+    const ring = Array.from({ length: N }, (_, a) => Math.max(0, ...DIST.map((km, k) =>
+      Math.atan((z[1 + a*5 + k] - z[0] - 2 - km*km*.0675) / (km * 1000)) / RAD)));
+    for (let i = 0; i < 64; i++) { const p = (i + .5) / 64 * N, a = Math.floor(p), f = p - a; horizon[i] = mix(ring[a % N], ring[(a+1) % N], f*f*(3-2*f)); }
+    horizonDirty = true;
+  } catch (e) { if (landKey === key) landKey = ""; /* the drawn hills stand in */ }
+}
+
+/* ---------- Sun strength meter ---------- */
+const SKYWORD = c => c === null ? "" : c >= 95 ? "Thunderstorm" : c >= 85 ? "Snow showers" : c >= 80 ? "Showers" : c >= 71 && c <= 77 ? "Snow" : c >= 61 ? "Rain" : c >= 51 ? "Drizzle" : c >= 45 ? "Fog" : "";
+const put = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
+let now = null;
+function meter() {
+  now = weatherAt(+shownDate());
+  const up = S.alt >= HORIZON, w = now && now.sun !== null ? Math.max(0, Math.round(now.sun)) : null;
+  const word = w === null ? (wxState === "error" ? "No weather" : "Loading…") : !up || w < 5 ? "No sun" : w < 200 ? "Weak sun" : w < 500 ? "Moderate sun" : w < 800 ? "Strong sun" : "Very strong sun";
+  put("mWord", word);
+  put("mWatts", w === null ? "– W/m²" : `${w} W/m²`);
+  $("mArc").style.strokeDashoffset = 100 - clamp((w || 0) / 1000, 0, 1) * 100;
+  const cl = now && now.all !== null ? Math.round(now.all) : null;
+  put("mCloud", cl === null ? "–" : `${cl}%`);
+  put("mUV", now && now.uv !== null ? `${Math.round(up ? now.uv : 0)}` : "–");
+  put("mSky", cl === null ? "–" : SKYWORD(now.code) || (cl < 15 ? "Clear" : cl < 50 ? "Some cloud" : cl < 80 ? "Cloudy" : "Overcast"));
+  $("mRetry").hidden = wxState !== "error";
+}
+$("mRetry").onclick = () => loadWeather(true);
+
+/* ======================================================================
+   WHERE THE PHONE IS LOOKING
+   The screen acts as a window, so the view runs out through the BACK of the
+   phone. That needs the full 3D attitude (alpha, beta, gamma), not just a
+   heading. Android's alpha is already tied to north. On iOS alpha starts
+   from an arbitrary direction, so Compass.iosNorth holds the measured gap.
+   ====================================================================== */
+let look = { az: 0, alt: 15 }, view = null, sunV = null;
+function attitude() {
+  const p = Compass.pose;
+  if (S.sensor !== "ok" || !p) {                                    // no sensors: drag to look
+    const f = aim(look.az, look.alt), r = [Math.cos(look.az*RAD), -Math.sin(look.az*RAD), 0];
+    return { f, u: cross(r, f) };
+  }
+  const a = p.a * RAD, b = p.b * RAD, g = p.g * RAD, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+  const X = [ca*cg - sa*sb*sg, sa*cg + ca*sb*sg, -cb*sg], Y = [-sa*cb, ca*cb, sb], Z = [ca*sg + sa*sb*cg, sa*sg - ca*sb*cg, cb*cg];
+  const o = ((screen.orientation && screen.orientation.angle) || 0) * RAD, s = Math.sin(o), c = Math.cos(o);
+  return { f: Z.map(v => -v), u: X.map((v, i) => v*s + Y[i]*c) };    // follows screen rotation
+}
+const ease = (from, to, k) => { const v = from.map((x, i) => mix(x, to[i], k)); return Math.hypot(...v) < .05 ? to : unit(v); };
+
+/* ---------- Frame ---------- */
+let raf = 0, last = 0, tick = 0, slow = 0, wasOn = false, drift = 0, path = [], pathKey = "", vw = 0, vh = 0, dpr = 1;
+function size() {
+  vw = innerWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  ov.width = vw * dpr; ov.height = vh * dpr;
+  cv.width = Math.max(2, Math.round(vw * scale)); cv.height = Math.max(2, Math.round(vh * scale));
+}
+function sunPath() {                                                // today's arc, a point every 15 minutes
+  const d0 = +shownDate(), t = SunCalc.getTimes(new Date(d0), S.loc.lat, S.loc.lng), key = S.loc.lat + "," + S.loc.lng + "," + +t.solarNoon;
+  if (key === pathKey) return; pathKey = key; path = [];
+  const start = Math.ceil((+t.solarNoon - 432e5) / 36e5) * 36e5;
+  let hours = 0;                                                    // label every second full hour, local time
+  const label = d => { const c = clock(d); return c.includes(":00") && hours++ % 2 === 0 ? c.replace(":00", "") : ""; };
+  for (let i = 0; i < 97; i++) {
+    const d = new Date(start + i * 9e5), p = SunCalc.getPosition(d, S.loc.lat, S.loc.lng);
+    path.push({ v: aim(p.azimuth, p.altitude), alt: p.altitude, hour: label(d) });
+  }
+}
+function frame(t) {
+  raf = requestAnimationFrame(frame);
+  if (!S.loc) return;
+  const raw = t - last, dt = clamp(raw / 1000, .001, .1); last = t; tick++;
+  // Hold 60 fps on modest phones by drawing the soft sky at a lower resolution.
+  if (raw < 200) slow = mix(slow, raw, .06);
+  if (tick > 40 && slow > 24 && scale > .3) { scale *= .8; slow = 16; tick = 0; size(); }
+
+  const to = attitude(), k = 1 - Math.exp(-dt / .085), sun = aim(S.az, S.alt);
+  view = view ? { f: ease(view.f, to.f, k), u: ease(view.u, to.u, k) } : to;
+  const r = unit(cross(view.f, view.u)), u = cross(r, view.f), f = view.f;
+  sunV = sunV ? ease(sunV, sun, 1 - Math.exp(-dt / .16)) : sun;
+  const tall = Math.tan(33 * RAD), ty = vh >= vw ? tall : Math.tan(29 * RAD), tx = ty * vw / vh;
+  if (gl) {
+    if (horizonDirty) uploadHorizon();
+    const c = palette(Math.asin(clamp(sunV[2], -1, 1)) / RAD), n = now || {}, pc = v => clamp((v || 0) / 100, 0, 1);
+    if (!still) drift = (drift + dt) % 5000;
+    const wd = (n.dir || 0) * RAD, ws = .003 + clamp(n.wind || 2, 0, 20) * .0014;
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.tanF, tx, ty);
+    gl.uniform3fv(U.X, r); gl.uniform3fv(U.Y, u); gl.uniform3fv(U.Z, f); gl.uniform3fv(U.S, sunV);
+    gl.uniform3f(U.zen, c[1], c[2], c[3]); gl.uniform3f(U.hor, c[4], c[5], c[6]); gl.uniform3f(U.glow, c[7], c[8], c[9]);
+    gl.uniform4f(U.C, pc(n.low), pc(n.mid), pc(n.high), pc(Math.max(n.low || 0, (n.mid || 0) * .8, (n.all || 0) * .6)));
+    gl.uniform2f(U.W, Math.sin(wd) * ws, Math.cos(wd) * ws);         // clouds drift with the real wind
+    gl.uniform1f(U.T, drift); gl.uniform1f(U.day, c[10]); gl.uniform1f(U.rain, clamp((n.rain || 0) / 1.5, 0, 1));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  ink(r, u, f, tx, ty, t);
+}
+
+/* ---------- Overlay: path, compass letters, sun ring, arrow ---------- */
+function ink(r, u, f, tx, ty, t) {
+  const top = $("skyTop").getBoundingClientRect().top + ($("skyTip").hidden ? 0 : 42), bottom = $("hud").getBoundingClientRect().top - 6;
+  const cx = vw / 2, cy = (top + bottom) / 2;
+  const proj = v => { const z = dot(v, f); return z < .08 ? null : [vw/2 * (1 + dot(v, r) / z / tx), vh/2 * (1 - dot(v, u) / z / ty)]; };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineCap = ctx.lineJoin = "round";
+  const text = (s, x, y, px, w) => { ctx.font = `${w || 700} ${px}px ui-rounded,-apple-system,"Segoe UI",Roboto,sans-serif`; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(6,16,40,.55)"; ctx.strokeText(s, x, y); ctx.fillStyle = "#fff"; ctx.fillText(s, x, y); };
+
+  for (const p of path) {
+    const q = proj(p.v); if (!q) continue;
+    ctx.globalAlpha = p.alt > 0 ? .9 : .28;
+    ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(q[0], q[1], p.hour ? 4 : 1.8, 0, 7); ctx.fill();
+    if (p.hour && p.alt > 0) text(p.hour, q[0], q[1] + 16, 12.5, 600);
+  }
+  ctx.globalAlpha = 1;
+  ["N","NE","E","SE","S","SW","W","NW"].forEach((l, i) => { const q = proj(aim(i * 45, -2.2)); if (q) text(l, q[0], q[1], i % 2 ? 13 : 19); });
+
+  const s = proj(sunV), up = S.alt >= HORIZON, off = Math.acos(clamp(dot(sunV, f), -1, 1)) / RAD;
+  const seen = s && s[0] > 26 && s[0] < vw - 26 && s[1] > top + 20 && s[1] < bottom - 34;
+  if (seen) {
+    const beat = still ? 0 : (t / 1600) % 1;
+    ctx.strokeStyle = up ? "#fff" : "#c9d2ff"; ctx.lineWidth = 2.5; ctx.setLineDash(up ? [] : [5, 6]);
+    ctx.beginPath(); ctx.arc(s[0], s[1], 27, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    if (off < 9) { ctx.globalAlpha = 1 - beat; ctx.beginPath(); ctx.arc(s[0], s[1], 27 + beat * 26, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    text(up ? `Sun ${Math.round(S.alt)}° up` : `Sun ${Math.round(-S.alt)}° below ground`, s[0], s[1] + 44, 15);
+  } else {
+    // Off screen: chevrons run toward the sun along the shortest way to turn the phone.
+    let ax = dot(sunV, r), ay = dot(sunV, u);
+    if (Math.hypot(ax, ay) < .02) { ax = 1; ay = 0; }
+    const rot = Math.atan2(ax, ay), run = still ? .5 : (t / 1100) % 1;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+    for (let i = 0; i < 3; i++) {
+      const y = 6 - i * 27, a = still ? 1 : .35 + .65 * Math.max(0, 1 - Math.abs(run * 3.4 - i - .2));
+      for (const [col, w] of [["rgba(6,16,40,.5)", 17], ["#ffd34d", 10.5]]) {
+        ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(-27, y + 20); ctx.lineTo(0, y - 6); ctx.lineTo(27, y + 20); ctx.stroke();
+      }
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+    text(`${Math.round(off)}°`, cx - Math.sin(rot) * 58, cy + Math.cos(rot) * 58, 19);
+  }
+  const on = off < (wasOn ? 11 : 8);
+  if (on !== wasOn) { wasOn = on; if (on && S.sensor === "ok" && navigator.vibrate) navigator.vibrate(25); put("live", on ? "You are facing the sun." : ""); }
+  const down = f[2] < -.2 && up;                                    // looking at the ground
+  const tip = down && S.sensor === "ok" ? "Point your phone at the sky" : S.sensor !== "ok" && !dragged ? "Drag to look around" : S.accuracy !== null && S.sensor === "ok" && (S.accuracy < 0 || S.accuracy > 20) ? "Compass unsure: move your phone in a figure of eight" : "";
+  put("skyTip", tip); $("skyTip").hidden = !tip;
+}
+
+/* ---------- Drag to look (desktop, or no sensors) ---------- */
+let from = null, dragged = false;
+const pad = $("skyPad");
+pad.onpointerdown = e => { if (S.sensor !== "ok") { from = [e.clientX, e.clientY]; pad.setPointerCapture(e.pointerId); } };
+pad.onpointermove = e => {
+  if (!from) return; dragged = true; const k = 66 / vh;
+  look.az = mod360(look.az - (e.clientX - from[0]) * k); look.alt = clamp(look.alt + (e.clientY - from[1]) * k, -85, 89);
+  from = [e.clientX, e.clientY];
+};
+pad.onpointerup = pad.onpointercancel = () => { from = null; };
+pad.onkeydown = e => {
+  const d = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[e.key];
+  if (d && S.sensor !== "ok") { e.preventDefault(); dragged = true; look.az = mod360(look.az + d[0]); look.alt = clamp(look.alt + d[1], -85, 89); }
+};
+addEventListener("resize", () => { if (raf) size(); });
+
+const play = () => { if (!raf && S.view === "sky" && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+const pause = () => { cancelAnimationFrame(raf); raf = 0; };
+document.addEventListener("visibilitychange", () => document.hidden ? pause() : play());
+return {
+  open() { if (!gl) initGL(); size(); if (!dragged) look = { az: mod360(S.az - 34), alt: clamp(S.alt * .6, 8, 40) }; view = sunV = null; tick = 0; this.sun(); play(); },
+  close: pause,
+  sun() { sunPath(); loadWeather(); meter(); }                       // called whenever time or place changes
+};
+};
 </script>
 <script>
 (() => {
@@ -300,6 +700,7 @@ function declination(lat, lng) {
    ====================================================================== */
 const heading = new Angle(0.11), bearing = new Angle(0.18), tilt = new Angle(0.12);
 const S = { mode: "manual", source: "", loc: null, decl: 0, alt: 0, offset: 0, locked: false,
+            view: "dial", az: 0,
             manualHeading: 0, accuracy: null, sensor: "unknown", userChoseManual: false };
 
 /* ======================================================================
@@ -316,7 +717,7 @@ const S = { mode: "manual", source: "", loc: null, decl: 0, alt: 0, offset: 0, l
    Neither       No usable reading within 2 s means Manual Mode.
    ====================================================================== */
 const Compass = {
-  listening: false, gotAbsolute: false, timer: 0,
+  listening: false, gotAbsolute: false, timer: 0, pose: null, iosNorth: null, iosSure: false,
 
   // Call synchronously from a tap: iOS rejects the request otherwise.
   async start() {
@@ -352,6 +753,17 @@ const Compass = {
       // Tipped past vertical, the top edge leans back over the user and faces the other way.
       if (Math.abs(e.beta) > 90) h += 180;
     }
+    // Full 3D attitude for Live Sky, with alpha turned into "degrees anti-clockwise from true north".
+    if (source === "iOS Compass") {
+      // iOS alpha is smooth but starts anywhere. While the phone is held in a normal reading pose the
+      // compass heading and (360 - alpha) describe the same edge, so their difference is the offset.
+      // Outside that pose (phone raised to the sky) the compass can flip, so the last good offset holds.
+      const gap = signed(h - (360 - e.alpha)), good = e.beta > -15 && e.beta < 72 && Math.abs(e.gamma) < 40 && e.webkitCompassAccuracy >= 0;
+      if (this.iosNorth === null || (good && !this.iosSure)) this.iosNorth = gap;
+      else if (good) this.iosNorth = mod360(this.iosNorth + signed(gap - this.iosNorth) * .06);
+      if (good) this.iosSure = true;
+      this.pose = { a: e.alpha - this.iosNorth - S.decl, b: e.beta, g: e.gamma };
+    } else this.pose = { a: e.alpha - S.decl, b: e.beta, g: e.gamma };
     S.source = source;
     heading.sensor = mod360(h + S.decl);                          // magnetic -> true north
     // Elevation of the phone's top edge. asin(sin(beta)) folds past-vertical tilts back below 90.
@@ -366,12 +778,32 @@ function setMode(mode) {
   const live = mode === "live";
   if (live && heading.sensor !== undefined) heading.set(heading.sensor);
   if (!live) heading.set(S.manualHeading);
-  $("liveBtn").setAttribute("aria-pressed", live);
-  $("manBtn").setAttribute("aria-pressed", !live);
+  showTabs();
   $("faceRow").hidden = live;
   $("tiltMark").hidden = !live;
-  setText($("pill"), live ? S.source : "Manual");
   kick();
+}
+
+/* Three tabs, two questions: which view is open (dial or sky), and whether the dial follows the sensors. */
+function showTabs() {
+  const sky = S.view === "sky", live = S.mode === "live";
+  $("liveBtn").setAttribute("aria-pressed", !sky && live);
+  $("manBtn").setAttribute("aria-pressed", !sky && !live);
+  $("skyBtn").setAttribute("aria-pressed", sky);
+  setText($("pill"), sky ? (S.sensor === "ok" ? S.source : "Drag to look") : live ? S.source : "Manual");
+}
+let liveSky = null;
+function setView(view) {
+  if (S.view === view) return;
+  S.view = view;
+  const on = view === "sky";
+  document.documentElement.dataset.view = view;
+  for (const id of ["skyView", "skyTop", "meter", "credit"]) $(id).hidden = !on;
+  if (on) {
+    liveSky = liveSky || SunSky({ S, Compass, signed, mod360, clock, shownDate, HORIZON });
+    liveSky.open();
+  } else liveSky.close();
+  showTabs(); kick();
 }
 
 /* ======================================================================
@@ -395,7 +827,7 @@ function updateSun() {
   if (!S.loc) return;
   const { lat, lng } = S.loc, d = shownDate();
   const pos = SunCalc.getPosition(d, lat, lng), t = SunCalc.getTimes(d, lat, lng);
-  bearing.set(pos.azimuth); S.alt = pos.altitude;
+  bearing.set(pos.azimuth); S.alt = pos.altitude; S.az = pos.azimuth;
   const alt = pos.altitude, up = alt >= HORIZON;
 
   const sky = alt < -6 ? "night" : alt < 15 ? "golden" : alt <= 40 ? "day" : "high";
@@ -429,6 +861,7 @@ function updateSun() {
     }
     $("track").setAttribute("d", path);
   }
+  if (S.view === "sky") liveSky.sun();
   kick();
 }
 
@@ -437,7 +870,7 @@ function updateSun() {
    then sleeps to save battery. Only transforms change per frame.
    ====================================================================== */
 let raf = 0, last = 0;
-function kick() { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+function kick() { if (S.view === "dial" && !raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
 function frame(now) {
   const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
@@ -453,7 +886,7 @@ function frame(now) {
       $("tiltMark").style.transform = `translateY(${-(Math.max(-10, Math.min(90, signed(tilt.deg))) + 10)}%)`;
     guide(signed(rot), h);
   }
-  raf = moving ? requestAnimationFrame(frame) : 0;
+  raf = moving && S.view === "dial" ? requestAnimationFrame(frame) : 0;
 }
 
 function guide(diff, h) {
@@ -578,11 +1011,17 @@ $("startBtn").onclick = () => {
              () => { if (!S.loc) askPlace("We couldn't get your location. Pick a nearby city, or type coordinates such as 12.97, 77.59."); })
        .finally(() => { setText($("startBtn"), "Start SunPointer"); $("startBtn").disabled = false; });
 };
+$("skyBtn").onclick = () => {
+  if (S.sensor !== "ok") Compass.start();              // must run inside the tap for iOS
+  setView("sky");
+};
 $("liveBtn").onclick = () => {
+  setView("dial");
   S.userChoseManual = false;
   if (S.sensor === "ok") setMode("live"); else Compass.start();
 };
 $("manBtn").onclick = () => {
+  setView("dial");
   S.userChoseManual = true; clearTimeout(Compass.timer);
   if (S.mode === "live") S.manualHeading = heading.deg;            // carry on from the current direction
   $("face").value = Math.round(S.manualHeading) % 360; setMode("manual");

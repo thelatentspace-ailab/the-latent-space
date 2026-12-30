@@ -58,13 +58,13 @@ export const PRODUCTS = [
     id: "sunpointer",
     number: "PRODUCT 006",
     title: "SunPointer",
-    category: "MOBILE TOOL · LIVE COMPASS",
-    description: "Stand in any room, turn until the arrow points up, and your phone faces the sun. Slide ahead to see where the light will be later today.",
+    category: "MOBILE TOOL · LIVE SKY",
+    description: "Raise your phone and look through the ceiling at a live sky, with today's real clouds, the sun in its exact place and how strong it is right now.",
     status: "Live now",
     route: "/products/sunpointer",
     // Standalone static page in public/, so it opens with a normal link instead of the router.
     standalone: true,
-    model: "Solar geometry · no AI model",
-    privacy: "Location stays on your device",
+    model: "Solar geometry · Open-Meteo weather",
+    privacy: "No account · no tracking",
   },
 ];
