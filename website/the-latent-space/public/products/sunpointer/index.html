@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SunPointer: which way is the sun right now?</title>
-<meta name="description" content="Stand in any room, turn until the arrow points up, and the top of your phone faces the sun. Or open Live Sky to see it through live clouds.">
+<title>SunPointer: find the sun and the moon right now</title>
+<meta name="description" content="Stand in any room and find the sun or the moon. Follow the arrow, or raise your phone and look through a live sky.">
 <meta name="theme-color" content="#0b1030">
 <link rel="canonical" href="https://thelatentspace.dev/products/sunpointer">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SunPointer">
 <meta property="og:type" content="website">
-<meta property="og:title" content="SunPointer: which way is the sun right now?">
-<meta property="og:description" content="Turn until the arrow points up. The top of your phone now faces the sun, even through walls and clouds.">
+<meta property="og:title" content="SunPointer: find the sun and the moon right now">
+<meta property="og:description" content="Follow the arrow, or raise your phone and look through a live sky, even through walls and clouds.">
 <meta property="og:url" content="https://thelatentspace.dev/products/sunpointer">
 <!--
   SunPointer by The Latent Space. One file, no backend, no web fonts, no tracking:
@@ -26,6 +26,11 @@
 [data-sky=golden]{--ink:#3b1420;--soft:#64303a;--line:rgba(59,20,32,.24);--panel:rgba(255,236,214,.66);--sun:#fff1c2;--bloom:rgba(255,241,190,.85);--btn:#3b1420;--btn-ink:#fff0dc}
 [data-sky=day]{--ink:#15304a;--soft:#3d566d;--line:rgba(21,48,74,.22);--panel:rgba(255,255,255,.62);--sun:#ffb21a;--bloom:rgba(255,214,110,.75);--btn:#15304a;--btn-ink:#fff}
 [data-sky=high]{--ink:#06223c;--soft:#2c4a66;--line:rgba(6,34,60,.22);--panel:rgba(255,255,255,.72);--sun:#ffa400;--bloom:rgba(255,236,150,.95);--btn:#06223c;--btn-ink:#fff}
+/* Moon mode keeps the sky theme (that's the light outside) and swaps the accent. */
+[data-body=moon]{--sun:#7488c4;--bloom:rgba(255,255,255,.6)}
+[data-body=moon][data-sky=night]{--sun:#dfe5ff;--bloom:rgba(168,182,255,.34)}
+[data-body=moon][data-sky=golden]{--sun:#fff8ea}
+[data-body=moon][data-view=sky]{--sun:#dfe5ff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:#0b1030;color:var(--ink);font:400 16px/1.4 ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;transition:color 1.2s;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
@@ -45,10 +50,13 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 [data-sky=night] .night,[data-sky=golden] .golden,[data-sky=day] .day,[data-sky=high] .high{opacity:1}
 
 .app{height:100vh;height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
-header{display:flex;align-items:center;gap:8px;min-height:44px}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;min-height:44px}
+.bodies{display:flex;border-radius:99px;background:var(--panel);padding:3px}
+.bodies button{min-height:38px;padding:0 16px;border-radius:99px;font-size:14.5px;font-weight:600;color:var(--soft)}
+.bodies button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink)}
 header a{color:var(--soft);text-decoration:none;font-size:14px;padding:10px 8px 10px 0}
-.pill{margin-left:auto;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--panel);white-space:nowrap}
-.place{max-width:42%;font-size:14px;font-weight:600;padding:10px 0 10px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.pill{position:absolute;left:0;bottom:calc(100% + 8px);font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--panel);white-space:nowrap}
+.place{justify-self:end;max-width:100%;font-size:14px;font-weight:600;padding:10px 0 10px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 
 header,.say,.hud{position:relative;z-index:1}
 .say{text-align:center;padding:6px 0 4px}
@@ -70,8 +78,17 @@ header,.say,.hud{position:relative;z-index:1}
 .arrow{fill:var(--ink);stroke:var(--ink);stroke-width:3;stroke-linejoin:round;transition:fill 1.2s,stroke 1.2s}
 .orb{fill:var(--sun);stroke:var(--ink);stroke-width:1.6}
 .flare{fill:none;stroke:var(--sun);stroke-width:2;stroke-dasharray:1.5 5.35;opacity:0;transition:opacity 1.2s}
-[data-sky=high] .flare{opacity:1}
+[data-sky=high]:not([data-body=moon]) .flare{opacity:1}
+#moonOrb{display:none}
+[data-body=moon] #moonOrb{display:block}
+[data-body=moon] .orb.sunOrb{display:none}
+.moonDark{fill:#3a4468;stroke:var(--ink);stroke-width:1.6}
+.moonLit{fill:#fffdf2}
+[data-body=moon] .facts strong{font-size:15.5px}
+[data-body=moon] .facts{grid-template-columns:auto auto auto;justify-content:space-between}
 .below .arrow{fill:none;stroke-width:2;stroke-dasharray:4 4}
+.below .moonDark{fill:none;stroke:var(--sun);stroke-dasharray:3 3}
+.below .moonLit{opacity:.45}
 .below .orb{fill:none;stroke:var(--sun);stroke-dasharray:3 3}
 .notch{fill:var(--ink)}
 .pulse{border-radius:50%;border:3px solid var(--sun);opacity:0;pointer-events:none}
@@ -94,7 +111,7 @@ header,.say,.hud{position:relative;z-index:1}
 .facts{display:grid;grid-template-columns:1.15fr .8fr 1.25fr;gap:4px 10px}
 .facts span{display:block;font-size:12px;color:var(--soft)}
 .facts strong{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rise{display:flex;justify-content:space-between;font-size:13.5px;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--soft)}
+.rise{display:flex;justify-content:space-between;font-size:13.5px;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--soft);white-space:nowrap;gap:8px}
 .rise b{color:var(--ink)}
 .row{margin-top:8px}
 .row label{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;min-height:26px}
@@ -158,6 +175,7 @@ dialog :focus-visible{outline-color:#15304a}
 #closeBtn{width:100%;color:#4a6075}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
+@media (max-height:720px){.stage{margin-bottom:28px}}
 @media (max-height:640px){.hud{padding:10px 14px}.say p{font-size:14px}.row{margin-top:2px}.modes{margin-top:4px}}
 @media (max-height:500px) and (orientation:landscape){html,body{overflow:auto}.app{height:auto}.stage{height:300px;flex:none}}
 @media (prefers-reduced-motion:reduce){.locked .pulse{animation:none;opacity:.9}.sky i,body,.hud{transition-duration:.01s}}
@@ -172,8 +190,8 @@ dialog :focus-visible{outline-color:#15304a}
       <circle class="ring" r="84" stroke-width="2"/>
       <g transform="rotate(38)"><path class="arrow" d="M0-58 20-18 6-24 6 34-6 34-6-24-20-18Z"/><circle class="orb" cy="-84" r="14"/></g>
     </svg>
-    <h1>Find the sun from any room</h1>
-    <p>Hold your phone flat and turn until the arrow points up. The top of your phone now faces the sun, even through walls and clouds.</p>
+    <h1>Find the sun and moon from any room</h1>
+    <p>Hold your phone flat and turn until the arrow points up. The top of your phone now faces the sun or the moon, even through walls and clouds.</p>
     <button class="go" id="startBtn">Start SunPointer</button>
     <small>No account, no tracking. Only Live Sky sends an approximate location, to fetch your weather. Never look straight at the sun.</small>
     <a href="/products">Back to The Latent Space</a>
@@ -188,7 +206,7 @@ dialog :focus-visible{outline-color:#15304a}
 <main class="app" id="app" hidden>
   <header>
     <a href="/products" aria-label="Back to The Latent Space products">← TLS</a>
-    <span class="pill" id="pill">Manual</span>
+    <div class="bodies" role="group" aria-label="What to find"><button id="sunBtn" aria-pressed="true">Sun</button><button id="moonBtn" aria-pressed="false">Moon</button></div>
     <button class="place" id="placeBtn" aria-label="Change location">Location</button>
   </header>
 
@@ -204,11 +222,12 @@ dialog :focus-visible{outline-color:#15304a}
       </svg>
       <svg class="spin" id="needle" viewBox="-100 -100 200 200" aria-hidden="true">
         <path class="arrow" d="M0-46 17-10 5-15 5 34-5 34-5-15-17-10Z"/>
-        <circle class="flare" cy="-84" r="17"/><circle class="orb" cy="-84" r="11"/>
+        <circle class="flare" cy="-84" r="17"/><circle class="orb sunOrb" cy="-84" r="11"/>
+        <g id="moonOrb"><circle class="moonDark" r="14"/><path class="moonLit" id="moonLit"/></g>
       </svg>
       <svg viewBox="-100 -100 200 200" aria-hidden="true"><path class="notch" d="M-7-111H7L0-99Z"/></svg>
     </div>
-    <div class="elev" id="elev" role="img" aria-label="Height of the sun compared with phone tilt">
+    <div class="elev" id="elev" role="img" aria-label="Height in the sky compared with phone tilt">
       <div class="bar"></div>
       <b style="bottom:100%">90°</b><b style="bottom:55%">45°</b><b style="bottom:10%">0°</b>
       <div class="mark" id="sunMark"></div><div class="mark" id="tiltMark"></div>
@@ -218,6 +237,7 @@ dialog :focus-visible{outline-color:#15304a}
   <div id="skyTop" hidden><span id="skyTip" hidden></span></div>
 
   <section class="hud" id="hud">
+    <span class="pill" id="pill">Manual</span>
     <div class="meter" id="meter" hidden>
       <div class="gauge">
         <svg viewBox="0 0 120 66" aria-hidden="true"><path d="M10 60A50 50 0 0 1 110 60" stroke="var(--line)"/><path id="mArc" pathLength="100" d="M10 60A50 50 0 0 1 110 60" stroke="var(--sun)"/></svg>
@@ -225,15 +245,15 @@ dialog :focus-visible{outline-color:#15304a}
       </div>
       <div class="now">
         <strong id="mWord">Loading…</strong><button id="mRetry" hidden>Try again</button>
-        <dl><div><dt>Sky</dt><dd id="mSky">–</dd></div><div><dt>Cloud</dt><dd id="mCloud">–</dd></div><div><dt>UV</dt><dd id="mUV">–</dd></div></dl>
+        <dl><div><dt id="lSky">Sky</dt><dd id="mSky">–</dd></div><div><dt>Cloud</dt><dd id="mCloud">–</dd></div><div><dt id="lUV">UV</dt><dd id="mUV">–</dd></div></dl>
       </div>
     </div>
     <div class="facts">
-      <div><span>Sun bearing</span><strong id="fBear"></strong></div>
+      <div><span id="lBear">Sun bearing</span><strong id="fBear"></strong></div>
       <div><span>Altitude</span><strong id="fAlt"></strong></div>
       <div><span>Phase</span><strong id="fPhase"></strong></div>
     </div>
-    <div class="rise"><span>Sunrise <b id="fRise"></b></span><span>Sunset <b id="fSet"></b></span></div>
+    <div class="rise"><span><span id="lRise">Sunrise</span> <b id="fRise"></b></span><span><span id="lSet">Sunset</span> <b id="fSet"></b></span></div>
     <div class="row" id="faceRow" hidden>
       <label for="face"><span>I'm facing</span><b id="faceOut"></b></label>
       <input type="range" id="face" min="0" max="359" step="1" value="0">
@@ -260,19 +280,19 @@ dialog :focus-visible{outline-color:#15304a}
 </dialog>
 
 <script>
-/*! SunCalc 2.1.4 (sun functions only), https://github.com/mourner/suncalc
+/*! SunCalc 2.1.4, https://github.com/mourner/suncalc
 Copyright (c) 2026, Volodymyr Agafonkin. All rights reserved.
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
-var SunCalc=(()=>{var S=Object.defineProperty;var _=Object.getOwnPropertyDescriptor;var $=Object.getOwnPropertyNames;var n0=Object.prototype.hasOwnProperty;var t0=(o,n)=>{for(var t in n)S(o,t,{get:n[t],enumerable:!0})},o0=(o,n,t,i)=>{if(n&&typeof n=="object"||typeof n=="function")for(let s of $(n))!n0.call(o,s)&&s!==t&&S(o,s,{get:()=>n[s],enumerable:!(i=_(n,s))||i.enumerable});return o};var e0=o=>o0(S({},"__esModule",{value:!0}),o);var p0={};t0(p0,{getPosition:()=>W,getTimes:()=>Y});var{PI:D,sin:d,cos:c,tan:U,asin:G,atan2:B,acos:s0,sqrt:c0,abs:b,round:K,floor:r0}=Math,a=D/180,P=1e3*60*60*24,Q=2440588,J=2451545;function I(o){return new Date((o+.5-Q)*P)}function q(o){return o.valueOf()/P-.5+Q-J}function i0(o){let n=2e3+o/365.2425,t;return n<1920?(t=n-1900,-2.79+t*(1.494119+t*(-.0598939+t*(.0061966-t*197e-6)))):n<1941?(t=n-1920,21.2+t*(.84493+t*(-.0761+t*.0020936))):n<1961?(t=n-1950,29.07+t*(.407+t*(-1/233+t/2547))):n<1986?(t=n-1975,45.45+t*(1.067+t*(-1/260-t/718))):n<2005?(t=n-2e3,63.86+t*(.3345+t*(-.060374+t*(.0017275+t*(651814e-9+t*2373599e-11))))):n<2050?(t=n-2e3,62.92+t*(.32217+t*.005589)):(t=(n-1820)/100,-20+32*t*t-.5628*(2150-n))}function x(o){return o+i0(o)/86400}function u0(o,n,t){return(B(d(o),c(o)*d(n)-U(t)*c(n))/a+540)%360}function V(o,n,t){return G(d(n)*d(t)+c(n)*c(t)*c(o))}function F(o,n){return a*(280.46061837+360.98564736629*o)-n}function a0(o){return o<0&&(o=0),2967e-7/U(o+.00312536/(o+.08901179))}function y(o){let n=o/36525,t=a*(280.46646+n*(36000.76983+n*3032e-7)),i=a*(357.52911+n*(35999.05029-n*1537e-7)),s=d(i),f=c(i),r=a*((1.914602-n*(.004817+n*14e-6))*s+(.019993-101e-6*n)*2*s*f+289e-6*s*(3-4*s*s)),l=a*(125.04-1934.136*n),e=t+r-a*(.00569+.00478*d(l)),m=a*(23.439291-n*(.0130042+n*(16e-8-n*504e-9)))+a*.00256*c(l);return{ra:B(c(m)*d(e),c(e)),dec:G(d(m)*d(e)),lon:e}}function W(o,n,t){let i=a*-t,s=a*n,f=q(o),r=y(x(f)),l=F(f,i)-r.ra,e=V(l,s,r.dec);return{azimuth:u0(l,s,r.dec),altitude:(e+a0(e))/a}}var R=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];var d0=9e-4;function f0(o){return-2.076*c0(o)/60}function l0(o){return o-2*D*K(o/(2*D))}function j(o,n){for(let t=0;t<3;t++){let i=l0(F(o,n)-y(x(o)).ra);o-=i/(2*D)}return o}function z(o,n,t,i,s,f,r,l,e){let m=d(o),N=i<s;if(!((i-m)*(s-m)<=0))return NaN;let M=(m-d(l)*d(e))/(c(l)*c(e)),H=M<=-1?D:M>=1?0:s0(M),u=f+(N?-H:H)/(2*D),w=t-n;for(;;){let T=y(x(u)),v=F(u,r)-T.ra,p=c(l)*c(T.dec),A=d(l)*d(T.dec)+p*c(v)-m;A<0===N?n=u:t=u;let h=A/(2*D*p*d(v));if(u+h>n&&u+h<t&&b(h)<=b(w)/2){if(w=h,u+=h,b(h)<1e-5)return u}else if(w=(t-n)/2,u=n+w,t-n<1e-8)return u}}function X(o,n){let t=n*6e4;return r0((o.valueOf()+t)/P)*P-t}function m0(o,n,t){let i=t===void 0?o.valueOf():X(o,t)+P/2,s=d0+n/(2*D);return j(K(q(i)-s)+s,n)}function Y(o,n,t,i=0,s){let f=a*-t,r=a*n,l=f0(i),e=m0(o,f,s),m=y(x(e)).dec,N=c(r-m),M=-c(r+y(x(e-.5)).dec),H=-c(r+y(x(e+.5)).dec),u=s===void 0?e-.5:q(X(o,s)),w=u+1,T=u<e-.5,v=w>e+.5,p=T?j(e-1,f):v?j(e+1,f):e,A=p===e?m:y(x(p)).dec,h=c(r-A),g={solarNoon:I(e+J),nadir:I((v&&p-.5<w?p:e)-.5+J)};for(let[k,C,Z]of R){let E=(k+l)*a,L=z(E,e-.5,e,M,N,e,f,r,m),O=z(E,e,e+.5,N,H,e,f,r,m);v&&!(L>=u)&&(L=z(E,e+.5,p,H,h,p,f,r,A)),T&&!(O<w)&&(O=z(E,p,e-.5,h,M,p,f,r,A)),g[C]=L>=u&&L<w?I(L+J):null,g[Z]=O>=u&&O<w?I(O+J):null}if(g.sunrise===null&&g.sunset===null){let k=V(0,r,m),C=(R[0][0]+l)*a;g.alwaysUp=k>C,g.alwaysDown=k<=C}return g}var h0=new Int32Array([0,0,1,0,6288774,-20905355,2,0,-1,0,1274027,-3699111,2,0,0,0,658314,-2955968,0,0,2,0,213618,-569925,0,1,0,0,-185116,48888,0,0,0,2,-114332,-3149,2,0,-2,0,58793,246158,2,-1,-1,0,57066,-152138,2,0,1,0,53322,-170733,2,-1,0,0,45758,-204586,0,1,-1,0,-40923,-129620,1,0,0,0,-34720,108743,0,1,1,0,-30383,104755,2,0,0,-2,15327,10321,0,0,1,2,-12528,0,0,0,1,-2,10980,79661,4,0,-1,0,10675,-34782,0,0,3,0,10034,-23210,4,0,-2,0,8548,-21636,2,1,-1,0,-7888,24208,2,1,0,0,-6766,30824,1,0,-1,0,-5163,-8379,1,1,0,0,4987,-16675,2,-1,1,0,4036,-12831,2,0,2,0,3994,-10445,4,0,0,0,3861,-11650,2,0,-3,0,3665,14403,0,1,-2,0,-2689,-7003,2,0,-1,2,-2602,0,2,-1,-2,0,2390,10056,1,0,1,0,-2348,6322,2,-2,0,0,2236,-9884,0,1,2,0,-2120,5751,0,2,0,0,-2069,0,2,-2,-1,0,2048,-4950,2,0,1,-2,-1773,4130,2,0,0,2,-1595,0,4,-1,-1,0,1215,-3958,0,0,2,2,-1110,0,3,0,-1,0,-892,3258,2,1,1,0,-810,2616,4,-1,-2,0,759,-1897,0,2,-1,0,-713,-2117,2,2,-1,0,-700,2354,2,1,-2,0,691,0,2,-1,0,-2,596,0,4,0,1,0,549,-1423,0,0,4,0,537,-1117,4,-1,0,0,520,-1571,1,0,-2,0,-487,-1739,2,1,0,-2,-399,0,0,0,2,-2,-381,-4421,1,1,1,0,351,0,3,0,-2,0,-340,0,4,0,-3,0,330,0,2,-1,2,0,327,0,0,2,1,0,-323,1165,1,1,-1,0,299,0,2,0,3,0,294,0,2,0,-1,-2,0,8752]),D0=new Int32Array([0,0,0,1,5128122,0,0,1,1,280602,0,0,1,-1,277693,2,0,0,-1,173237,2,0,-1,1,55413,2,0,-1,-1,46271,2,0,0,1,32573,0,0,2,1,17198,2,0,1,-1,9266,0,0,2,-1,8822,2,-1,0,-1,8216,2,0,-2,-1,4324,2,0,1,1,4200,2,1,0,-1,-3359,2,-1,-1,1,2463,2,-1,0,1,2211,2,-1,-1,-1,2065,0,1,-1,-1,-1870,4,0,-1,-1,1828,0,1,0,1,-1794,0,0,0,3,-1749,0,1,-1,1,-1565,1,0,0,1,-1491,0,1,1,1,-1475,0,1,1,-1,-1410,0,1,0,-1,-1344,1,0,0,-1,-1335,0,0,3,1,1107,4,0,0,-1,1021,4,0,-1,1,833,0,0,1,-3,777,4,0,-2,1,671,2,0,0,-3,607,2,0,2,-1,596,2,-1,1,-1,491,2,0,-2,1,-451,0,0,3,-1,439,2,0,2,1,422,2,0,-3,-1,421,2,1,-1,1,-366,2,1,0,1,-351,4,0,0,1,331,2,-1,1,1,315,2,-2,0,-1,302,0,0,1,3,-283,2,1,1,-1,-229,1,1,0,-1,223,1,1,0,1,223,0,1,-2,-1,-220,2,1,-1,-1,-220,1,0,1,1,-185,2,-1,-2,-1,181,0,1,2,1,-177,4,0,-2,-1,176,4,-1,-1,-1,166,1,0,1,-1,-164,4,0,1,-1,132,1,0,-1,-1,-119,4,-1,0,-1,115,2,-2,0,1,107]);return e0(p0);})();
+var SunCalc=(()=>{var W=Object.defineProperty;var D0=Object.getOwnPropertyDescriptor;var x0=Object.getOwnPropertyNames;var M0=Object.prototype.hasOwnProperty;var y0=(o,n)=>{for(var t in n)W(o,t,{get:n[t],enumerable:!0})},T0=(o,n,t,s)=>{if(n&&typeof n=="object"||typeof n=="function")for(let e of x0(n))!M0.call(o,e)&&e!==t&&W(o,e,{get:()=>n[e],enumerable:!(s=D0(n,e))||s.enumerable});return o};var v0=o=>T0(W({},"__esModule",{value:!0}),o);var O0={};y0(O0,{getMoonIllumination:()=>h0,getMoonPosition:()=>$,getMoonTimes:()=>g0,getPosition:()=>l0,getTimes:()=>w0});var{PI:H,sin:r,cos:u,tan:V,asin:U,atan2:q,acos:s0,sqrt:c0,abs:b,round:r0,floor:i0}=Math,a=H/180,C=1e3*60*60*24,u0=2440588,S=2451545,a0=6378.14;function R(o){return new Date((o+.5-u0)*C)}function F(o){return o.valueOf()/C-.5+u0-S}function A0(o){let n=2e3+o/365.2425,t;return n<1920?(t=n-1900,-2.79+t*(1.494119+t*(-.0598939+t*(.0061966-t*197e-6)))):n<1941?(t=n-1920,21.2+t*(.84493+t*(-.0761+t*.0020936))):n<1961?(t=n-1950,29.07+t*(.407+t*(-1/233+t/2547))):n<1986?(t=n-1975,45.45+t*(1.067+t*(-1/260-t/718))):n<2005?(t=n-2e3,63.86+t*(.3345+t*(-.060374+t*(.0017275+t*(651814e-9+t*2373599e-11))))):n<2050?(t=n-2e3,62.92+t*(.32217+t*.005589)):(t=(n-1820)/100,-20+32*t*t-.5628*(2150-n))}function I(o){return o+A0(o)/86400}function d0(o,n,t){return(q(r(o),u(o)*r(n)-V(t)*u(n))/a+540)%360}function Y(o,n,t){return U(r(n)*r(t)+u(n)*u(t)*u(o))}function G(o,n){return a*(280.46061837+360.98564736629*o)-n}function f0(o){return o<0&&(o=0),2967e-7/V(o+.00312536/(o+.08901179))}function k(o){let n=o/36525,t=a*(280.46646+n*(36000.76983+n*3032e-7)),s=a*(357.52911+n*(35999.05029-n*1537e-7)),e=r(s),d=u(s),i=a*((1.914602-n*(.004817+n*14e-6))*e+(.019993-101e-6*n)*2*e*d+289e-6*e*(3-4*e*e)),l=a*(125.04-1934.136*n),c=t+i-a*(.00569+.00478*r(l)),m=a*(23.439291-n*(.0130042+n*(16e-8-n*504e-9)))+a*.00256*u(l);return{ra:q(u(m)*r(c),u(c)),dec:U(r(m)*r(c)),lon:c}}function l0(o,n,t){let s=a*-t,e=a*n,d=F(o),i=k(I(d)),l=G(d,s)-i.ra,c=Y(l,e,i.dec);return{azimuth:d0(l,e,i.dec),altitude:(c+f0(c))/a}}var n0=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];var N0=9e-4;function H0(o){return-2.076*c0(o)/60}function m0(o){return o-2*H*r0(o/(2*H))}function X(o,n){for(let t=0;t<3;t++){let s=m0(G(o,n)-k(I(o)).ra);o-=s/(2*H)}return o}function K(o,n,t,s,e,d,i,l,c){let m=r(o),D=s<e;if(!((s-m)*(e-m)<=0))return NaN;let L=(m-r(l)*r(c))/(u(l)*u(c)),O=L<=-1?H:L>=1?0:s0(L),f=d+(D?-O:O)/(2*H),w=t-n;for(;;){let y=k(I(f)),A=G(f,i)-y.ra,h=u(l)*u(y.dec),T=r(l)*r(y.dec)+h*u(A)-m;T<0===D?n=f:t=f;let x=T/(2*H*h*r(A));if(f+x>n&&f+x<t&&b(x)<=b(w)/2){if(w=x,f+=x,b(x)<1e-5)return f}else if(w=(t-n)/2,f=n+w,t-n<1e-8)return f}}function Z(o,n){let t=n*6e4;return i0((o.valueOf()+t)/C)*C-t}function p0(o,n,t){let s=t===void 0?o.valueOf():Z(o,t)+C/2,e=N0+n/(2*H);return X(r0(F(s)-e)+e,n)}function w0(o,n,t,s=0,e){let d=a*-t,i=a*n,l=H0(s),c=p0(o,d,e),m=k(I(c)).dec,D=u(i-m),L=-u(i+k(I(c-.5)).dec),O=-u(i+k(I(c+.5)).dec),f=e===void 0?c-.5:F(Z(o,e)),w=f+1,y=f<c-.5,A=w>c+.5,h=y?X(c-1,d):A?X(c+1,d):c,T=h===c?m:k(I(h)).dec,x=u(i-T),N={solarNoon:R(c+S),nadir:R((A&&h-.5<w?h:c)-.5+S)};for(let[g,v,J]of n0){let p=(g+l)*a,M=K(p,c-.5,c,L,D,c,d,i,m),P=K(p,c,c+.5,D,O,c,d,i,m);A&&!(M>=f)&&(M=K(p,c+.5,h,O,x,h,d,i,T)),y&&!(P<w)&&(P=K(p,h,c-.5,x,L,h,d,i,T)),N[v]=M>=f&&M<w?R(M+S):null,N[J]=P>=f&&P<w?R(P+S):null}if(N.sunrise===null&&N.sunset===null){let g=Y(0,i,m),v=(n0[0][0]+l)*a;N.alwaysUp=g>v,N.alwaysDown=g<=v}return N}function L0(o){let n=a*(125.04452-1934.136261*o),t=a*(280.4665+36000.7698*o),s=a*(218.3165+481267.8813*o),e=(-17.2*r(n)-1.32*r(2*t)-.23*r(2*s)+.21*r(2*n))/3600,d=(9.2*u(n)+.57*u(2*t)+.1*u(2*s)-.09*u(2*n))/3600,i=23.439291-o*(.0130042+o*(16e-8-o*504e-9));return{dpsi:e,eps:a*(i+d)}}var E=new Int32Array([0,0,1,0,6288774,-20905355,2,0,-1,0,1274027,-3699111,2,0,0,0,658314,-2955968,0,0,2,0,213618,-569925,0,1,0,0,-185116,48888,0,0,0,2,-114332,-3149,2,0,-2,0,58793,246158,2,-1,-1,0,57066,-152138,2,0,1,0,53322,-170733,2,-1,0,0,45758,-204586,0,1,-1,0,-40923,-129620,1,0,0,0,-34720,108743,0,1,1,0,-30383,104755,2,0,0,-2,15327,10321,0,0,1,2,-12528,0,0,0,1,-2,10980,79661,4,0,-1,0,10675,-34782,0,0,3,0,10034,-23210,4,0,-2,0,8548,-21636,2,1,-1,0,-7888,24208,2,1,0,0,-6766,30824,1,0,-1,0,-5163,-8379,1,1,0,0,4987,-16675,2,-1,1,0,4036,-12831,2,0,2,0,3994,-10445,4,0,0,0,3861,-11650,2,0,-3,0,3665,14403,0,1,-2,0,-2689,-7003,2,0,-1,2,-2602,0,2,-1,-2,0,2390,10056,1,0,1,0,-2348,6322,2,-2,0,0,2236,-9884,0,1,2,0,-2120,5751,0,2,0,0,-2069,0,2,-2,-1,0,2048,-4950,2,0,1,-2,-1773,4130,2,0,0,2,-1595,0,4,-1,-1,0,1215,-3958,0,0,2,2,-1110,0,3,0,-1,0,-892,3258,2,1,1,0,-810,2616,4,-1,-2,0,759,-1897,0,2,-1,0,-713,-2117,2,2,-1,0,-700,2354,2,1,-2,0,691,0,2,-1,0,-2,596,0,4,0,1,0,549,-1423,0,0,4,0,537,-1117,4,-1,0,0,520,-1571,1,0,-2,0,-487,-1739,2,1,0,-2,-399,0,0,0,2,-2,-381,-4421,1,1,1,0,351,0,3,0,-2,0,-340,0,4,0,-3,0,330,0,2,-1,2,0,327,0,0,2,1,0,-323,1165,1,1,-1,0,299,0,2,0,3,0,294,0,2,0,-1,-2,0,8752]),z=new Int32Array([0,0,0,1,5128122,0,0,1,1,280602,0,0,1,-1,277693,2,0,0,-1,173237,2,0,-1,1,55413,2,0,-1,-1,46271,2,0,0,1,32573,0,0,2,1,17198,2,0,1,-1,9266,0,0,2,-1,8822,2,-1,0,-1,8216,2,0,-2,-1,4324,2,0,1,1,4200,2,1,0,-1,-3359,2,-1,-1,1,2463,2,-1,0,1,2211,2,-1,-1,-1,2065,0,1,-1,-1,-1870,4,0,-1,-1,1828,0,1,0,1,-1794,0,0,0,3,-1749,0,1,-1,1,-1565,1,0,0,1,-1491,0,1,1,1,-1475,0,1,1,-1,-1410,0,1,0,-1,-1344,1,0,0,-1,-1335,0,0,3,1,1107,4,0,0,-1,1021,4,0,-1,1,833,0,0,1,-3,777,4,0,-2,1,671,2,0,0,-3,607,2,0,2,-1,596,2,-1,1,-1,491,2,0,-2,1,-451,0,0,3,-1,439,2,0,2,1,422,2,0,-3,-1,421,2,1,-1,1,-366,2,1,0,1,-351,4,0,0,1,331,2,-1,1,1,315,2,-2,0,-1,302,0,0,1,3,-283,2,1,1,-1,-229,1,1,0,-1,223,1,1,0,1,223,0,1,-2,-1,-220,2,1,-1,-1,-220,1,0,1,1,-185,2,-1,-2,-1,181,0,1,2,1,-177,4,0,-2,-1,176,4,-1,-1,-1,166,1,0,1,-1,-164,4,0,1,-1,132,1,0,-1,-1,-119,4,-1,0,-1,115,2,-2,0,1,107]);function _(o){let n=o/36525,t=218.3164477+n*(481267.88123421+n*(-.0015786+n*(1/538841-n/65194e3))),s=297.8501921+n*(445267.1114034+n*(-.0018819+n*(1/545868-n/113065e3))),e=357.5291092+n*(35999.0502909+n*(-1536e-7+n/2449e4)),d=134.9633964+n*(477198.8675055+n*(.0087414+n*(1/69699-n/14712e3))),i=93.272095+n*(483202.0175233+n*(-.0036539+n*(-1/3526e3+n/86331e4))),l=119.75+131.849*n,c=53.09+479264.29*n,m=313.45+481266.484*n,D=1-n*(.002516+n*74e-7),L=a*s,O=a*e,f=a*d,w=a*i,y=0,A=0,h=0;for(let p=0;p<E.length;p+=6){let M=E[p+1],P=E[p]*L+M*O+E[p+2]*f+E[p+3]*w,B=M===1||M===-1?D:M===2||M===-2?D*D:1;y+=E[p+4]*B*r(P),A+=E[p+5]*B*u(P)}for(let p=0;p<z.length;p+=5){let M=z[p+1],P=z[p]*L+M*O+z[p+2]*f+z[p+3]*w,B=M===1||M===-1?D:M===2||M===-2?D*D:1;h+=z[p+4]*B*r(P)}let T=a*l,x=a*t;y+=3958*r(T)+1962*r(x-w)+318*r(a*c),h+=-2235*r(x)+382*r(a*m)+175*r(T-w)+175*r(T+w)+127*r(x-f)-115*r(x+f);let{dpsi:N,eps:g}=L0(n),v=a*(t+y/1e6+N),J=a*(h/1e6);return{ra:q(r(v)*u(g)-V(J)*r(g),u(v)),dec:U(r(J)*u(g)+u(J)*r(g)*r(v)),dist:385000.56+A/1e3,lon:v}}function $(o,n,t){let s=a*-t,e=a*n,d=F(o),i=_(I(d)),l=G(d,s)-i.ra,c=Y(l,e,i.dec),m=c-U(a0/i.dist*u(c)),D=q(r(l),V(e)*u(i.dec)-r(i.dec)*u(l));return{azimuth:d0(l,e,i.dec),altitude:(m+f0(m))/a,distance:i.dist,parallacticAngle:D/a}}function h0(o=new Date){let n=I(F(o)),t=k(n),s=_(n),e=149598e3,d=s0(r(t.dec)*r(s.dec)+u(t.dec)*u(s.dec)*u(t.ra-s.ra)),i=q(e*r(d),s.dist-e*u(d)),l=q(u(t.dec)*r(t.ra-s.ra),r(t.dec)*u(s.dec)-u(t.dec)*r(s.dec)*u(t.ra-s.ra)),c=((s.lon-t.lon)/(2*H)%1+1)%1,m=c<.5;return{fraction:(1+u(i))/2,phase:c,angle:l/a,waxing:m}}function Q(o,n){return new Date(o.valueOf()+n*C/24)}function j(o,n,t){let s=$(o,n,t);return s.altitude+.2725*U(a0/s.distance)/a+.09}function t0(o,n,t){for(let s=0;s<2;s++){let e=j(new Date(o),n,t),d=(j(new Date(o+3e4),n,t)-j(new Date(o-3e4),n,t))/6e4;o-=e/d}return o}function o0(o,n){let t=F(o);return G(t,n)-_(I(t)).ra}function e0(o,n,t){let s=2*H*.96614/C,e=t-o0(o,n),d=o+(e-2*H*i0(e/(2*H)))/s;for(let i=0;i<2;i++)d-=m0(o0(d,n)-t)/s;return d<o+C?d:void 0}function g0(o,n,t,s){let e=s===void 0?R(p0(o,a*-t)+S-.5):new Date(Z(o,s)),d=j(e,n,t),i,l,c=d;for(let f=1;f<=24;f+=2){let w=j(Q(e,f),n,t),y=j(Q(e,f+1),n,t);c=Math.max(c,w,y);let A=(d+y)/2-w,h=(y-d)/2,T=-h/(2*A),x=h*h-4*A*w,N=0,g=0,v=0,J=(A*T+h)*T+w;if(x>=0){let p=c0(x)/(b(A)*2);g=T-p,v=T+p,b(g)<=1&&N++,b(v)<=1&&N++,g<-1&&(g=v)}if(N===1?d<0?i=f+g:l=f+g:N===2&&(i=f+(J<0?v:g),l=f+(J<0?g:v)),i!==void 0&&l!==void 0)break;d=y}let m={};i!==void 0&&(m.rise=new Date(t0(Q(e,i).valueOf(),n,t))),l!==void 0&&(m.set=new Date(t0(Q(e,l).valueOf(),n,t)));let D=a*-t,L=e0(e.valueOf(),D,0),O=e0(e.valueOf(),D,H);return L!==void 0&&(m.transit=new Date(L)),O!==void 0&&(m.lowerTransit=new Date(O)),i===void 0&&l===void 0&&(m.alwaysUp=c>0,m.alwaysDown=c<=0),m}return v0(O0);})();
 </script>
 <script>
 "use strict";
 /* ======================================================================
    LIVE SKY: a window onto the real sky, drawn from live data.
-   Real:         sun position and path, cloud amount at three heights, wind, rain,
+   Real:         sun and moon position and path, the moon's phase and tilt, cloud amount at three heights, wind, rain,
                  sunlight strength, UV, and the shape of the hills on your horizon.
    Illustrated:  the shape of each cloud, the stars, and the trees and rooftops nearby.
    Nothing here runs, and nothing is fetched, until the Live Sky tab is opened.
@@ -288,7 +308,7 @@ const aim = (az, alt) => [Math.sin(az*RAD)*Math.cos(alt*RAD), Math.cos(az*RAD)*M
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 const FRAG = `precision highp float;
-uniform vec2 R,tanF,W; uniform vec3 X,Y,Z,S,zen,hor,glow; uniform vec4 C; uniform float T,day,rain; uniform sampler2D H;
+uniform vec2 R,tanF,W; uniform vec3 X,Y,Z,S,M,zen,hor,glow; uniform vec4 C; uniform float T,day,rain,ml; uniform sampler2D H;
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -309,10 +329,24 @@ void main(){
     if(s>.985){float q=length(p-c-.5);col+=vec3(.8,.86,1.)*smoothstep(.3,.02,q)*(.45+(s-.985)*90.)*(.7+.3*sin(T*1.7+s*900.))*(1.-day/.35)*smoothstep(0.,.2,e);}}
   float a=acos(clamp(mu,-1.,1.));
   float sv=smoothstep(-.02,.02,S.z);col=mix(col,vec3(1.,.96,.84),exp(-a*13.)*.85*sv);col+=vec3(1.,.95,.8)*smoothstep(.026,.018,a)*3.*sv;
+  // Moon: a lit ball. The sun's direction lights it, so the phase and its tilt come out right by themselves.
+  // Drawn about 9 times life size, so it reads on a phone.
+  float mc=dot(d,M),ma=acos(clamp(mc,-1.,1.)),mr=.042,mu2=smoothstep(-.03,.01,M.z);
+  col+=vec3(.62,.70,.95)*(exp(-ma*9.)*.22+exp(-ma*32.)*.3)*ml*(1.-day)*mu2;
+  if(ma<mr*1.06){
+    vec3 mx=normalize(cross(M,vec3(.01,.02,1.))),my=cross(mx,M);vec2 q=vec2(dot(d,mx),dot(d,my))/mr;
+    float rr=min(dot(q,q),1.);vec3 n=normalize(mx*q.x+my*q.y-M*sqrt(1.-rr));
+    float l=smoothstep(-.03,.22,dot(n,S)),sea=smoothstep(.42,.68,fb3(q*1.9+4.));
+    vec3 face=vec3(1.,.985,.94)*(1.-sea*.3-.12*ns(q*9.));
+    float edge=smoothstep(mr*1.03,mr*.97,ma);
+    vec3 dark=mix(col*.35+vec3(.045,.052,.075),col,smoothstep(.05,.5,day));
+    col=mix(col,mix(dark,mix(face,col*.3+face*.72,day),l),edge*mu2);
+  }
   if(e>.004){
     vec2 q=d.xy/(e+.16);float far=smoothstep(.004,.13,e);
     vec3 white=mix(hor*1.02+.04,vec3(1.),day*.72),shade=mix(zen*.7+hor*.18,vec3(.55,.60,.68),day*.75);
     float gloom=max(rain,smoothstep(.75,1.,over)*.6);white*=1.-gloom*.36;shade*=1.-gloom*.22;
+    white+=vec3(.16,.18,.26)*ml*(1.-day)*(.35+pow(max(mc,0.),8.))*mu2;
     white+=glow*pow(m,5.)*.45*(1.-gloom*.8);
     float hi=cov(fbm(vec2(q.x*.7+q.y*.5,q.y*1.9-q.x*.8)+W*T*.4),C.z)*.55*far;
     col=mix(col,white,hi);
@@ -364,7 +398,7 @@ function initGL() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
   const at = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  for (const n of ["R","tanF","W","X","Y","Z","S","zen","hor","glow","C","T","day","rain","H"]) U[n] = gl.getUniformLocation(p, n);
+  for (const n of ["R","tanF","W","X","Y","Z","S","M","ml","zen","hor","glow","C","T","day","rain","H"]) U[n] = gl.getUniformLocation(p, n);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   horizonDirty = true;
   return true;
@@ -466,6 +500,9 @@ const put = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent
 let now = null;
 function meter() {
   now = weatherAt(+shownDate());
+  $("mRetry").hidden = wxState !== "error";
+  if (S.body === "moon") return moonMeter();
+  put("lSky", "Sky"); put("lUV", "UV");
   const up = S.alt >= HORIZON, w = now && now.sun !== null ? Math.max(0, Math.round(now.sun)) : null;
   const word = w === null ? (wxState === "error" ? "No weather" : "Loading…") : !up || w < 5 ? "No sun" : w < 200 ? "Weak sun" : w < 500 ? "Moderate sun" : w < 800 ? "Strong sun" : "Very strong sun";
   put("mWord", word);
@@ -475,7 +512,16 @@ function meter() {
   put("mCloud", cl === null ? "–" : `${cl}%`);
   put("mUV", now && now.uv !== null ? `${Math.round(up ? now.uv : 0)}` : "–");
   put("mSky", cl === null ? "–" : SKYWORD(now.code) || (cl < 15 ? "Clear" : cl < 50 ? "Some cloud" : cl < 80 ? "Cloudy" : "Overcast"));
-  $("mRetry").hidden = wxState !== "error";
+}
+// Same gauge for the moon: how much of it is lit, and whether you could see it from outside.
+function moonMeter() {
+  const lit = Math.round(S.moon.fraction * 100), cl = now && now.all !== null ? Math.round(now.all) : null;
+  put("mWord", S.phaseName); put("mWatts", `${lit}% lit`);
+  $("mArc").style.strokeDashoffset = 100 - lit;
+  put("lSky", "View"); put("lUV", "Full moon");
+  put("mSky", S.moon.alt < HORIZON ? "Not up" : cl !== null && cl >= 80 ? "Clouded" : S.sun.alt > -4 ? "Daylight" : cl === null ? "–" : cl >= 35 ? "Part cloud" : "Clear");
+  put("mCloud", cl === null ? "–" : `${cl}%`);
+  put("mUV", S.fullIn < 1 || S.fullIn > 29 ? "Now" : `${S.fullIn} day${S.fullIn > 1 ? "s" : ""}`);
 }
 $("mRetry").onclick = () => loadWeather(true);
 
@@ -486,7 +532,7 @@ $("mRetry").onclick = () => loadWeather(true);
    heading. Android's alpha is already tied to north. On iOS alpha starts
    from an arbitrary direction, so Compass.iosNorth holds the measured gap.
    ====================================================================== */
-let look = { az: 0, alt: 15 }, view = null, sunV = null;
+let look = { az: 0, alt: 15 }, view = null, sunV = null, moonV = null;
 function attitude() {
   const p = Compass.pose;
   if (S.sensor !== "ok" || !p) {                                    // no sensors: drag to look
@@ -507,14 +553,14 @@ function size() {
   ov.width = vw * dpr; ov.height = vh * dpr;
   cv.width = Math.max(2, Math.round(vw * scale)); cv.height = Math.max(2, Math.round(vh * scale));
 }
-function sunPath() {                                                // today's arc, a point every 15 minutes
-  const d0 = +shownDate(), t = SunCalc.getTimes(new Date(d0), S.loc.lat, S.loc.lng), key = S.loc.lat + "," + S.loc.lng + "," + +t.solarNoon;
+function sunPath() {                                                // this pass across the sky, a point every 15 minutes
+  const at = S.body === "moon" ? SunCalc.getMoonPosition : SunCalc.getPosition, key = [S.body, S.loc.lat, S.loc.lng, Math.round(S.mid / 6e5)].join();
   if (key === pathKey) return; pathKey = key; path = [];
-  const start = Math.ceil((+t.solarNoon - 432e5) / 36e5) * 36e5;
+  const start = Math.ceil((S.mid - 432e5) / 36e5) * 36e5;
   let hours = 0;                                                    // label every second full hour, local time
   const label = d => { const c = clock(d); return c.includes(":00") && hours++ % 2 === 0 ? c.replace(":00", "") : ""; };
   for (let i = 0; i < 97; i++) {
-    const d = new Date(start + i * 9e5), p = SunCalc.getPosition(d, S.loc.lat, S.loc.lng);
+    const d = new Date(start + i * 9e5), p = at(d, S.loc.lat, S.loc.lng);
     path.push({ v: aim(p.azimuth, p.altitude), alt: p.altitude, hour: label(d) });
   }
 }
@@ -526,10 +572,10 @@ function frame(t) {
   if (raw < 200) slow = mix(slow, raw, .06);
   if (tick > 40 && slow > 24 && scale > .3) { scale *= .8; slow = 16; tick = 0; size(); }
 
-  const to = attitude(), k = 1 - Math.exp(-dt / .085), sun = aim(S.az, S.alt);
+  const to = attitude(), k = 1 - Math.exp(-dt / .085), sun = aim(S.sun.az, S.sun.alt), moon = aim(S.moon.az, S.moon.alt), ks = 1 - Math.exp(-dt / .16);
   view = view ? { f: ease(view.f, to.f, k), u: ease(view.u, to.u, k) } : to;
   const r = unit(cross(view.f, view.u)), u = cross(r, view.f), f = view.f;
-  sunV = sunV ? ease(sunV, sun, 1 - Math.exp(-dt / .16)) : sun;
+  sunV = sunV ? ease(sunV, sun, ks) : sun; moonV = moonV ? ease(moonV, moon, ks) : moon;
   const tall = Math.tan(33 * RAD), ty = vh >= vw ? tall : Math.tan(29 * RAD), tx = ty * vw / vh;
   if (gl) {
     if (horizonDirty) uploadHorizon();
@@ -538,7 +584,7 @@ function frame(t) {
     const wd = (n.dir || 0) * RAD, ws = .003 + clamp(n.wind || 2, 0, 20) * .0014;
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.tanF, tx, ty);
-    gl.uniform3fv(U.X, r); gl.uniform3fv(U.Y, u); gl.uniform3fv(U.Z, f); gl.uniform3fv(U.S, sunV);
+    gl.uniform3fv(U.X, r); gl.uniform3fv(U.Y, u); gl.uniform3fv(U.Z, f); gl.uniform3fv(U.S, sunV); gl.uniform3fv(U.M, moonV); gl.uniform1f(U.ml, S.moon.fraction);
     gl.uniform3f(U.zen, c[1], c[2], c[3]); gl.uniform3f(U.hor, c[4], c[5], c[6]); gl.uniform3f(U.glow, c[7], c[8], c[9]);
     gl.uniform4f(U.C, pc(n.low), pc(n.mid), pc(n.high), pc(Math.max(n.low || 0, (n.mid || 0) * .8, (n.all || 0) * .6)));
     gl.uniform2f(U.W, Math.sin(wd) * ws, Math.cos(wd) * ws);         // clouds drift with the real wind
@@ -550,6 +596,7 @@ function frame(t) {
 
 /* ---------- Overlay: path, compass letters, sun ring, arrow ---------- */
 function ink(r, u, f, tx, ty, t) {
+  const isMoon = S.body === "moon", Name = isMoon ? "Moon" : "Sun", tint = isMoon ? "#dfe5ff" : "#ffe08a", goal = isMoon ? moonV : sunV;
   const top = $("skyTop").getBoundingClientRect().top + ($("skyTip").hidden ? 0 : 42), bottom = $("hud").getBoundingClientRect().top - 6;
   const cx = vw / 2, cy = (top + bottom) / 2;
   const proj = v => { const z = dot(v, f); return z < .08 ? null : [vw/2 * (1 + dot(v, r) / z / tx), vh/2 * (1 - dot(v, u) / z / ty)]; };
@@ -558,31 +605,33 @@ function ink(r, u, f, tx, ty, t) {
   const text = (s, x, y, px, w) => { ctx.font = `${w || 700} ${px}px ui-rounded,-apple-system,"Segoe UI",Roboto,sans-serif`; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(6,16,40,.55)"; ctx.strokeText(s, x, y); ctx.fillStyle = "#fff"; ctx.fillText(s, x, y); };
 
   for (const p of path) {
-    const q = proj(p.v); if (!q) continue;
+    const q = proj(p.v); if (!q || dot(p.v, goal) > .9965) continue;   // keep the disc itself clear
     ctx.globalAlpha = p.alt > 0 ? .9 : .28;
-    ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(q[0], q[1], p.hour ? 4 : 1.8, 0, 7); ctx.fill();
+    ctx.fillStyle = tint; ctx.beginPath(); ctx.arc(q[0], q[1], p.hour ? 4 : 1.8, 0, 7); ctx.fill();
     if (p.hour && p.alt > 0) text(p.hour, q[0], q[1] + 16, 12.5, 600);
   }
   ctx.globalAlpha = 1;
   ["N","NE","E","SE","S","SW","W","NW"].forEach((l, i) => { const q = proj(aim(i * 45, -2.2)); if (q) text(l, q[0], q[1], i % 2 ? 13 : 19); });
 
-  const s = proj(sunV), up = S.alt >= HORIZON, off = Math.acos(clamp(dot(sunV, f), -1, 1)) / RAD;
+  const other = isMoon ? S.sun : S.moon, o = other.alt >= HORIZON && proj(isMoon ? sunV : moonV);
+  if (o) text(isMoon ? "Sun" : "Moon", o[0], o[1] + 34, 13, 600);
+  const s = proj(goal), up = S.alt >= HORIZON, off = Math.acos(clamp(dot(goal, f), -1, 1)) / RAD;
   const seen = s && s[0] > 26 && s[0] < vw - 26 && s[1] > top + 20 && s[1] < bottom - 34;
   if (seen) {
-    const beat = still ? 0 : (t / 1600) % 1;
+    const ring = Math.max(27, Math.tan(.042) / ty * vh / 2 + 8), beat = still ? 0 : (t / 1600) % 1;
     ctx.strokeStyle = up ? "#fff" : "#c9d2ff"; ctx.lineWidth = 2.5; ctx.setLineDash(up ? [] : [5, 6]);
-    ctx.beginPath(); ctx.arc(s[0], s[1], 27, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    if (off < 9) { ctx.globalAlpha = 1 - beat; ctx.beginPath(); ctx.arc(s[0], s[1], 27 + beat * 26, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-    text(up ? `Sun ${Math.round(S.alt)}° up` : `Sun ${Math.round(-S.alt)}° below ground`, s[0], s[1] + 44, 15);
+    ctx.beginPath(); ctx.arc(s[0], s[1], ring, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    if (off < 9) { ctx.globalAlpha = 1 - beat; ctx.beginPath(); ctx.arc(s[0], s[1], ring + beat * 26, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    text(up ? `${Name} ${Math.round(S.alt)}° up` : `${Name} ${Math.round(-S.alt)}° below ground`, s[0], s[1] + ring + 17, 15);
   } else {
-    // Off screen: chevrons run toward the sun along the shortest way to turn the phone.
-    let ax = dot(sunV, r), ay = dot(sunV, u);
+    // Off screen: chevrons run toward it along the shortest way to turn the phone.
+    let ax = dot(goal, r), ay = dot(goal, u);
     if (Math.hypot(ax, ay) < .02) { ax = 1; ay = 0; }
     const rot = Math.atan2(ax, ay), run = still ? .5 : (t / 1100) % 1;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
     for (let i = 0; i < 3; i++) {
       const y = 6 - i * 27, a = still ? 1 : .35 + .65 * Math.max(0, 1 - Math.abs(run * 3.4 - i - .2));
-      for (const [col, w] of [["rgba(6,16,40,.5)", 17], ["#ffd34d", 10.5]]) {
+      for (const [col, w] of [["rgba(6,16,40,.5)", 17], [isMoon ? "#dfe5ff" : "#ffd34d", 10.5]]) {
         ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w;
         ctx.beginPath(); ctx.moveTo(-27, y + 20); ctx.lineTo(0, y - 6); ctx.lineTo(27, y + 20); ctx.stroke();
       }
@@ -591,7 +640,7 @@ function ink(r, u, f, tx, ty, t) {
     text(`${Math.round(off)}°`, cx - Math.sin(rot) * 58, cy + Math.cos(rot) * 58, 19);
   }
   const on = off < (wasOn ? 11 : 8);
-  if (on !== wasOn) { wasOn = on; if (on && S.sensor === "ok" && navigator.vibrate) navigator.vibrate(25); put("live", on ? "You are facing the sun." : ""); }
+  if (on !== wasOn) { wasOn = on; if (on && S.sensor === "ok" && navigator.vibrate) navigator.vibrate(25); put("live", on ? `You are facing the ${S.body}.` : ""); }
   const down = f[2] < -.2 && up;                                    // looking at the ground
   const tip = down && S.sensor === "ok" ? "Point your phone at the sky" : S.sensor !== "ok" && !dragged ? "Drag to look around" : S.accuracy !== null && S.sensor === "ok" && (S.accuracy < 0 || S.accuracy > 20) ? "Compass unsure: move your phone in a figure of eight" : "";
   put("skyTip", tip); $("skyTip").hidden = !tip;
@@ -617,7 +666,7 @@ const play = () => { if (!raf && S.view === "sky" && !document.hidden) { last = 
 const pause = () => { cancelAnimationFrame(raf); raf = 0; };
 document.addEventListener("visibilitychange", () => document.hidden ? pause() : play());
 return {
-  open() { if (!gl) initGL(); size(); if (!dragged) look = { az: mod360(S.az - 34), alt: clamp(S.alt * .6, 8, 40) }; view = sunV = null; tick = 0; this.sun(); play(); },
+  open() { if (!gl) initGL(); size(); if (!dragged) look = { az: mod360(S.az - 34), alt: clamp(S.alt * .6, 8, 40) }; view = sunV = moonV = null; tick = 0; this.sun(); play(); },
   close: pause,
   sun() { sunPath(); loadWeather(); meter(); }                       // called whenever time or place changes
 };
@@ -700,7 +749,8 @@ function declination(lat, lng) {
    ====================================================================== */
 const heading = new Angle(0.11), bearing = new Angle(0.18), tilt = new Angle(0.12);
 const S = { mode: "manual", source: "", loc: null, decl: 0, alt: 0, offset: 0, locked: false,
-            view: "dial", az: 0,
+            view: "dial", az: 0,       // az and alt belong to whichever body is being tracked
+            body: "sun", sun: { az: 0, alt: 0 }, moon: { az: 0, alt: 0, fraction: 0, phase: 0 }, mid: 0,
             manualHeading: 0, accuracy: null, sensor: "unknown", userChoseManual: false };
 
 /* ======================================================================
@@ -823,46 +873,109 @@ function clock(d, withDay) {
   return d.toLocaleTimeString([], o);
 }
 
+/* ---------- Moon ---------- */
+const DAY = 864e5, MONTH = 29.530588 * DAY;
+const PHASES = ["New Moon","Waxing Crescent","First Quarter","Waxing Gibbous","Full Moon","Waning Gibbous","Last Quarter","Waning Crescent"];
+
+// The moon rises about 50 minutes later each day, so "today's" rise and set are often already over.
+// Find the next of each, plus the rise and set on either side of the pass being shown.
+function moonTimes(d, lat, lng) {
+  const rises = [], sets = [];
+  for (let k = -2; k <= 3; k++) {
+    const t = SunCalc.getMoonTimes(new Date(+d + k * DAY), lat, lng);
+    if (t.rise) rises.push(+t.rise);
+    if (t.set) sets.push(+t.set);
+  }
+  rises.sort((a, b) => a - b); sets.sort((a, b) => a - b);
+  const after = (list, t) => list.find(v => v > t);
+  const set = after(sets, +d), from = set && rises.filter(v => v < set).pop();
+  return { rise: after(rises, +d), set, from, to: set };
+}
+function nextFull(d) {                                // walk the phase angle to exactly 0.5
+  let t = +d + mod360((0.5 - SunCalc.getMoonIllumination(d).phase) * 360) / 360 * MONTH;
+  for (let i = 0; i < 5; i++) t += signed((0.5 - SunCalc.getMoonIllumination(new Date(t)).phase) * 360) / 360 * MONTH;
+  return t;
+}
+// Lit part of the disc: one half-circle limb, plus an ellipse for the edge of the shadow.
+function moonPath(phase, R) {
+  const c = Math.cos(phase * 2 * Math.PI), k = phase < 0.5 ? c : -c, right = phase < 0.5 ? 1 : 0;
+  return `M0 ${-R}A${R} ${R} 0 0 ${right} 0 ${R}A${(R * Math.abs(c)).toFixed(2)} ${R} 0 0 ${k > 0 ? 0 : 1} 0 ${-R}Z`;
+}
+const dayName = t => clock(new Date(t), new Date(t).toDateString() !== shownDate().toDateString());
+
 function updateSun() {
   if (!S.loc) return;
-  const { lat, lng } = S.loc, d = shownDate();
-  const pos = SunCalc.getPosition(d, lat, lng), t = SunCalc.getTimes(d, lat, lng);
-  bearing.set(pos.azimuth); S.alt = pos.altitude; S.az = pos.azimuth;
-  const alt = pos.altitude, up = alt >= HORIZON;
+  const { lat, lng } = S.loc, d = shownDate(), isMoon = S.body === "moon";
+  const sp = SunCalc.getPosition(d, lat, lng), mp = SunCalc.getMoonPosition(d, lat, lng), lit = SunCalc.getMoonIllumination(d);
+  S.sun = { az: sp.azimuth, alt: sp.altitude };
+  S.moon = { az: mp.azimuth, alt: mp.altitude, fraction: lit.fraction, phase: lit.phase };
+  const it = isMoon ? S.moon : S.sun, alt = it.alt, up = alt >= HORIZON;
+  bearing.set(it.az); S.alt = alt; S.az = it.az;
 
-  const sky = alt < -6 ? "night" : alt < 15 ? "golden" : alt <= 40 ? "day" : "high";
+  // The backdrop always follows the sun: it is the light outside, whatever is being tracked.
+  const sky = sp.altitude < -6 ? "night" : sp.altitude < 15 ? "golden" : sp.altitude <= 40 ? "day" : "high";
   if (document.documentElement.dataset.sky !== sky) {
     document.documentElement.dataset.sky = sky;
     document.querySelector("meta[name=theme-color]").content = SKY[sky];
   }
   $("dial").classList.toggle("below", !up);
 
-  setText($("fBear"), `${Math.round(pos.azimuth) % 360}° ${POINTS[oct(pos.azimuth)]}`);
+  setText($("lBear"), isMoon ? "Moon bearing" : "Sun bearing");
+  setText($("fBear"), `${Math.round(it.az) % 360}° ${POINTS[oct(it.az)]}`);
   setText($("fAlt"), `${Math.round(alt) || 0}°`.replace("-", "−"));
-  setText($("fPhase"), !up ? "Below Horizon" : alt < 6 ? "Golden Hour" : "Daylight");
-  const none = t.alwaysUp ? "up all day" : t.alwaysDown ? "down all day" : "none";
-  setText($("fRise"), clock(t.sunrise) || none);
-  setText($("fSet"), clock(t.sunset) || none);
+  setText($("lRise"), isMoon ? "Moonrise" : "Sunrise"); setText($("lSet"), isMoon ? "Moonset" : "Sunset");
+
+  let from, to, never = false;                        // the pass across the sky that the dial draws
+  if (isMoon) {
+    const t = moonTimes(d, lat, lng);
+    S.phaseName = PHASES[Math.round(lit.phase * 8) % 8];
+    S.fullIn = Math.round((nextFull(d) - d) / DAY);
+    setText($("fPhase"), S.phaseName);
+    const none = up ? "stays up" : "stays down";
+    setText($("fRise"), t.rise ? dayName(t.rise) : none);
+    setText($("fSet"), t.set ? dayName(t.set) : none);
+    from = t.from; to = t.to;
+    if (!from || !to) { from = +d - DAY / 2; to = +d + DAY / 2; never = !up; }
+    $("moonLit").setAttribute("d", moonPath(lit.phase, 13.2));
+    S.mid = (from + to) / 2;
+  } else {
+    const t = SunCalc.getTimes(d, lat, lng);
+    setText($("fPhase"), !up ? "Below Horizon" : alt < 6 ? "Golden Hour" : "Daylight");
+    const none = t.alwaysUp ? "up all day" : t.alwaysDown ? "down all day" : "none";
+    setText($("fRise"), clock(t.sunrise) || none);
+    setText($("fSet"), clock(t.sunset) || none);
+    from = t.sunrise ? +t.sunrise : +t.nadir; to = t.sunset ? +t.sunset : from + DAY; never = !!t.alwaysDown;
+    S.mid = +t.solarNoon;
+  }
   setText($("timeOut"), S.offset ? clock(d, true) : "Now");
   $("nowBtn").hidden = !S.offset;
 
   // Bar spans -10..90; percentages are of the bar's own height, so no layout reads are needed.
   $("sunMark").style.transform = `translateY(${-(Math.max(-10, Math.min(90, alt)) + 10)}%)`;
 
-  // Band on the rim: every direction the sun shines from today.
-  const key = `${lat},${lng},${t.solarNoon.toDateString()}`;
+  // Band on the rim: every direction it shines from during this pass.
+  const key = `${S.body},${lat},${lng},${Math.round(from / 6e5)}`;
   if (key !== updateSun.key) {
     updateSun.key = key;
-    const a = t.sunrise ? +t.sunrise : +t.nadir, b = t.sunset ? +t.sunset : a + 864e5;
     let path = "";
-    if (!t.alwaysDown) for (let i = 0; i <= 96; i++) {
-      const z = SunCalc.getPosition(new Date(a + (b - a) * i / 96), lat, lng).azimuth * RAD;
+    const at = isMoon ? SunCalc.getMoonPosition : SunCalc.getPosition;
+    if (!never) for (let i = 0; i <= 96; i++) {
+      const z = at(new Date(from + (to - from) * i / 96), lat, lng).azimuth * RAD;
       path += `${i ? "L" : "M"}${(84 * Math.sin(z)).toFixed(1)} ${(-84 * Math.cos(z)).toFixed(1)}`;
     }
     $("track").setAttribute("d", path);
   }
   if (S.view === "sky") liveSky.sun();
   kick();
+}
+
+function setBody(body) {
+  S.body = body;
+  document.documentElement.dataset.body = body;
+  $("sunBtn").setAttribute("aria-pressed", body === "sun");
+  $("moonBtn").setAttribute("aria-pressed", body === "moon");
+  try { localStorage.setItem("sunpointer.body", body); } catch (e) { /* private mode */ }
+  updateSun();
 }
 
 /* ======================================================================
@@ -882,6 +995,7 @@ function frame(now) {
     const rot = mod360(bearing.deg - h);              // arrow angle from the phone's top edge
     $("card").style.transform = `rotate(${-h}deg)`;
     $("needle").style.transform = $("bloom").style.transform = `rotate(${rot}deg)`;
+    $("moonOrb").style.transform = `translate(0,-84px) rotate(${-rot}deg)`;   // keep the phase upright
     if (S.mode === "live" && tilt.s !== null)
       $("tiltMark").style.transform = `translateY(${-(Math.max(-10, Math.min(90, signed(tilt.deg))) + 10)}%)`;
     guide(signed(rot), h);
@@ -890,7 +1004,7 @@ function frame(now) {
 }
 
 function guide(diff, h) {
-  const live = S.mode === "live", up = S.alt >= HORIZON, later = S.offset > 0;
+  const live = S.mode === "live", up = S.alt >= HORIZON, later = S.offset > 0, name = S.body, Name = name === "moon" ? "Moon" : "Sun";
   // Lock within 8 degrees, release at 11, so it doesn't flicker on the edge.
   const locked = Math.abs(diff) <= (S.locked ? 11 : 8);
   if (locked !== S.locked) {
@@ -898,23 +1012,23 @@ function guide(diff, h) {
     $("dial").classList.toggle("locked", locked);
     if (locked && live) {
       if (navigator.vibrate) navigator.vibrate(25);
-      $("live").textContent = "Locked on. The top of your phone faces the sun.";
+      $("live").textContent = `Locked on. The top of your phone faces the ${name}.`;
     } else $("live").textContent = "";
   }
   const dir = WORDS[oct(bearing.deg)], n = Math.round(Math.abs(diff));
   let main, sub;
   if (live) {
     main = locked ? "Locked on" : `Turn ${diff > 0 ? "right" : "left"} ${n}°`;
-    if (!up) sub = `Below Horizon: the sun is ${Math.round(-S.alt)}° under the ground that way`;
+    if (!up) sub = `Below Horizon: the ${name} is ${Math.round(-S.alt)}° under the ground that way`;
     else {
       const lift = Math.round(S.alt - signed(tilt.s === null ? 0 : tilt.deg));
-      if (!locked) sub = `The sun is ${dir}, ${Math.round(S.alt)}° up`;
-      else if (Math.abs(lift) <= 6) sub = later ? "The sun will be exactly there" : "Pointing right at the sun";
+      if (!locked) sub = `The ${name} is ${dir}, ${Math.round(S.alt)}° up`;
+      else if (Math.abs(lift) <= 6) sub = later ? `The ${name} will be exactly there` : `Pointing right at the ${name}`;
       else sub = `${lift > 0 ? "Raise" : "Lower"} the top of your phone ${Math.abs(lift)}°`;
     }
   } else {
-    main = `${later ? "Sun will be" : "Sun is"} ${dir}`;
-    sub = !up ? `Below Horizon, ${Math.round(-S.alt)}° under the ground` : locked ? "You're facing the sun" : "Turn the dial to match the way you face";
+    main = `${Name} ${later ? "will be" : "is"} ${dir}`;
+    sub = !up ? `Below Horizon, ${Math.round(-S.alt)}° under the ground` : locked ? `You're facing the ${name}` : "Turn the dial to match the way you face";
   }
   setText($("main"), main); setText($("sub"), sub);
 
@@ -1011,6 +1125,8 @@ $("startBtn").onclick = () => {
              () => { if (!S.loc) askPlace("We couldn't get your location. Pick a nearby city, or type coordinates such as 12.97, 77.59."); })
        .finally(() => { setText($("startBtn"), "Start SunPointer"); $("startBtn").disabled = false; });
 };
+$("sunBtn").onclick = () => setBody("sun");
+$("moonBtn").onclick = () => setBody("moon");
 $("skyBtn").onclick = () => {
   if (S.sensor !== "ok") Compass.start();              // must run inside the tap for iOS
   setView("sky");
@@ -1052,6 +1168,7 @@ for (let a = 0; a < 360; a += 15) if (a % 90) ticks += `<line class="tick" y1="-
 ["N","E","S","W"].forEach((l, i) => ticks += `<text class="card${i ? "" : " n"}" transform="rotate(${i * 90}) translate(0 -65)">${l}</text>`);
 $("ticks").innerHTML = ticks;
 heading.set(0);
+try { if (localStorage.getItem("sunpointer.body") === "moon") setBody("moon"); } catch (e) { /* private mode */ }
 // Splash sky follows the local clock until the real sun takes over.
 const hr = new Date().getHours();
 document.documentElement.dataset.sky = hr < 6 || hr > 18 ? "night" : hr < 8 || hr > 16 ? "golden" : hr < 10 || hr > 14 ? "day" : "high";

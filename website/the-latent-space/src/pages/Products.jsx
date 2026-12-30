@@ -19,7 +19,7 @@ export default function Products() {
               <div className="product-card-art" aria-hidden="true">
                 <span className="product-card-art-index">{product.number.replace("PRODUCT ", "")}</span>
                 <span className="product-card-art-shield">{product.id === "project-lens" ? "◉" : product.id === "tabsift" ? "↗" : product.id === "harnesslab" ? "⌘" : product.id === "tracemind" ? "◈" : product.id === "sunpointer" ? "☼" : "⌖"}</span>
-                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : product.id === "tracemind" ? "TRACE → GRAPH → FINDING" : product.id === "sunpointer" ? "TURN → ALIGN → FACE THE SUN" : "UNTRUSTED INPUT → REVIEW"}</span>
+                <span className="product-card-art-label">{product.id === "project-lens" ? "PHOTO → PROGRESS → NEXT STEP" : product.id === "tabsift" ? "VOICE → TASK → GOOGLE TASKS" : product.id === "harnesslab" ? "CONFIGURE → REPLAY → COMPARE" : product.id === "tracemind" ? "TRACE → GRAPH → FINDING" : product.id === "sunpointer" ? "SUN → MOON → LIVE SKY" : "UNTRUSTED INPUT → REVIEW"}</span>
               </div>
               <div className="product-card-body">
                 <div className="product-badges"><span className="product-live-dot" /> {product.status}<span>·</span>{product.category}</div>

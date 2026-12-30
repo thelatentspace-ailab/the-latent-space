@@ -59,7 +59,7 @@ export const PRODUCTS = [
     number: "PRODUCT 006",
     title: "SunPointer",
     category: "MOBILE TOOL · LIVE SKY",
-    description: "Raise your phone and look through the ceiling at a live sky, with today's real clouds, the sun in its exact place and how strong it is right now.",
+    description: "Find the sun or the moon from any room. Follow the arrow, or raise your phone and look through the ceiling at a live sky with today's real cloud cover.",
     status: "Live now",
     route: "/products/sunpointer",
     // Standalone static page in public/, so it opens with a normal link instead of the router.
