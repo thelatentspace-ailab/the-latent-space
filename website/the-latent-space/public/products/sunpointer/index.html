@@ -596,7 +596,7 @@ function frame(t) {
 
 /* ---------- Overlay: path, compass letters, sun ring, arrow ---------- */
 function ink(r, u, f, tx, ty, t) {
-  const isMoon = S.body === "moon", Name = isMoon ? "Moon" : "Sun", tint = isMoon ? "#dfe5ff" : "#ffe08a", goal = isMoon ? moonV : sunV;
+  const isMoon = S.body === "moon", Name = isMoon ? "Moon" : "Sun", tint = isMoon ? "#dfe5ff" : "#ffe08a", rise = isMoon && S.rise, goal = rise ? aim(rise.az, 0) : isMoon ? moonV : sunV;
   const top = $("skyTop").getBoundingClientRect().top + ($("skyTip").hidden ? 0 : 42), bottom = $("hud").getBoundingClientRect().top - 6;
   const cx = vw / 2, cy = (top + bottom) / 2;
   const proj = v => { const z = dot(v, f); return z < .08 ? null : [vw/2 * (1 + dot(v, r) / z / tx), vh/2 * (1 - dot(v, u) / z / ty)]; };
@@ -622,7 +622,7 @@ function ink(r, u, f, tx, ty, t) {
     ctx.strokeStyle = up ? "#fff" : "#c9d2ff"; ctx.lineWidth = 2.5; ctx.setLineDash(up ? [] : [5, 6]);
     ctx.beginPath(); ctx.arc(s[0], s[1], ring, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     if (off < 9) { ctx.globalAlpha = 1 - beat; ctx.beginPath(); ctx.arc(s[0], s[1], ring + beat * 26, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-    text(up ? `${Name} ${Math.round(S.alt)}° up` : `${Name} ${Math.round(-S.alt)}° below ground`, s[0], s[1] + ring + 17, 15);
+    text(rise ? `Moon rises here ${rise.at}` : up ? `${Name} ${Math.round(S.alt)}° up` : `${Name} ${Math.round(-S.alt)}° below ground`, s[0], s[1] + ring + 17, 15);
   } else {
     // Off screen: chevrons run toward it along the shortest way to turn the phone.
     let ax = dot(goal, r), ay = dot(goal, u);
@@ -640,7 +640,7 @@ function ink(r, u, f, tx, ty, t) {
     text(`${Math.round(off)}°`, cx - Math.sin(rot) * 58, cy + Math.cos(rot) * 58, 19);
   }
   const on = off < (wasOn ? 11 : 8);
-  if (on !== wasOn) { wasOn = on; if (on && S.sensor === "ok" && navigator.vibrate) navigator.vibrate(25); put("live", on ? `You are facing the ${S.body}.` : ""); }
+  if (on !== wasOn) { wasOn = on; if (on && S.sensor === "ok" && navigator.vibrate) navigator.vibrate(25); put("live", on ? (rise ? "You are facing where the moon will rise." : `You are facing the ${S.body}.`) : ""); }
   const down = f[2] < -.2 && up;                                    // looking at the ground
   const tip = down && S.sensor === "ok" ? "Point your phone at the sky" : S.sensor !== "ok" && !dragged ? "Drag to look around" : S.accuracy !== null && S.sensor === "ok" && (S.accuracy < 0 || S.accuracy > 20) ? "Compass unsure: move your phone in a figure of eight" : "";
   put("skyTip", tip); $("skyTip").hidden = !tip;
@@ -910,7 +910,11 @@ function updateSun() {
   S.sun = { az: sp.azimuth, alt: sp.altitude };
   S.moon = { az: mp.azimuth, alt: mp.altitude, fraction: lit.fraction, phase: lit.phase };
   const it = isMoon ? S.moon : S.sun, alt = it.alt, up = alt >= HORIZON;
-  bearing.set(it.az); S.alt = alt; S.az = it.az;
+  // Under the ground its direction is no use, and near the point below your feet it swings right round.
+  // So while the moon is down, aim at the place on the horizon where it next comes up.
+  const times = isMoon ? moonTimes(d, lat, lng) : null; S.rise = null;
+  if (isMoon && !up && times.rise) S.rise = { az: SunCalc.getMoonPosition(new Date(times.rise), lat, lng).azimuth, at: dayName(times.rise).replace(/^(at )?([A-Z][a-z]{2}) /, "$2 at ").replace(/^(?=\d)/, "at ") };
+  S.alt = alt; S.az = S.rise ? S.rise.az : it.az; bearing.set(S.az);
 
   // The backdrop always follows the sun: it is the light outside, whatever is being tracked.
   const sky = sp.altitude < -6 ? "night" : sp.altitude < 15 ? "golden" : sp.altitude <= 40 ? "day" : "high";
@@ -920,14 +924,14 @@ function updateSun() {
   }
   $("dial").classList.toggle("below", !up);
 
-  setText($("lBear"), isMoon ? "Moon bearing" : "Sun bearing");
-  setText($("fBear"), `${Math.round(it.az) % 360}° ${POINTS[oct(it.az)]}`);
+  setText($("lBear"), S.rise ? "Will rise at" : isMoon ? "Moon bearing" : "Sun bearing");
+  setText($("fBear"), `${Math.round(S.az) % 360}° ${POINTS[oct(S.az)]}`);
   setText($("fAlt"), `${Math.round(alt) || 0}°`.replace("-", "−"));
   setText($("lRise"), isMoon ? "Moonrise" : "Sunrise"); setText($("lSet"), isMoon ? "Moonset" : "Sunset");
 
   let from, to, never = false;                        // the pass across the sky that the dial draws
   if (isMoon) {
-    const t = moonTimes(d, lat, lng);
+    const t = times;
     S.phaseName = PHASES[Math.round(lit.phase * 8) % 8];
     S.fullIn = Math.round((nextFull(d) - d) / DAY);
     setText($("fPhase"), S.phaseName);
@@ -1012,14 +1016,15 @@ function guide(diff, h) {
     $("dial").classList.toggle("locked", locked);
     if (locked && live) {
       if (navigator.vibrate) navigator.vibrate(25);
-      $("live").textContent = `Locked on. The top of your phone faces the ${name}.`;
+      $("live").textContent = S.rise ? "Locked on. The top of your phone faces where the moon will rise." : `Locked on. The top of your phone faces the ${name}.`;
     } else $("live").textContent = "";
   }
   const dir = WORDS[oct(bearing.deg)], n = Math.round(Math.abs(diff));
   let main, sub;
   if (live) {
     main = locked ? "Locked on" : `Turn ${diff > 0 ? "right" : "left"} ${n}°`;
-    if (!up) sub = `Below Horizon: the ${name} is ${Math.round(-S.alt)}° under the ground that way`;
+    if (S.rise) { main = locked ? "Moonrise is here" : main; sub = `The moon isn't up. It rises ${locked ? "here" : `in the ${dir}`} ${S.rise.at}`; }
+    else if (!up) sub = `Below Horizon: the ${name} is ${Math.round(-S.alt)}° under the ground that way`;
     else {
       const lift = Math.round(S.alt - signed(tilt.s === null ? 0 : tilt.deg));
       if (!locked) sub = `The ${name} is ${dir}, ${Math.round(S.alt)}° up`;
@@ -1028,7 +1033,8 @@ function guide(diff, h) {
     }
   } else {
     main = `${Name} ${later ? "will be" : "is"} ${dir}`;
-    sub = !up ? `Below Horizon, ${Math.round(-S.alt)}° under the ground` : locked ? `You're facing the ${name}` : "Turn the dial to match the way you face";
+    if (S.rise) main = `Moonrise is ${dir}`;
+    sub = S.rise ? `The moon isn't up. It rises there ${S.rise.at}` : !up ? `Below Horizon, ${Math.round(-S.alt)}° under the ground` : locked ? `You're facing the ${name}` : "Turn the dial to match the way you face";
   }
   setText($("main"), main); setText($("sub"), sub);
 
